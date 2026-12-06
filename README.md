@@ -1,17 +1,27 @@
-# noemt_mail
+# noemt Mail Mobile (`dev.noemt.noemt_mail`)
 
-A new Flutter project.
+Dedicated Flutter Android & iOS phone/tablet Mail & Calendar client for Nethestia (`webmail.noemt.dev`), replacing the retired server Dart monolith.
 
-## Getting Started
+- **Package ID**: `dev.noemt.noemt_mail`
+- **Runtime**: Flutter (`material_ui`)
+- **Requires**: `sso`, `mail`, `design` | **Optional**: `docs`
 
-This project is a starting point for a Flutter application.
+## Features
 
-A few resources to get you started if this is your first Flutter project:
+- **Adaptive Phone & Tablet Split-Pane**: Single-column inbox -> reader navigation on phones; master-detail split pane + collapsible folder sidebar on tablets.
+- **Full Mail & Calendar Workflow**: Multi-folder IMAP browsing, search, read/starred flagging, delete, reply/forward/compose, Calendar tab, one-tap **Archive to Docs** (`docs.noemt.dev`), and unread inbox notifications (`flutter_local_notifications`).
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Hooking & Auth
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- **Dual Login Support**: Authenticates via `noemt_sso` (including 2FA) or direct mailbox JWT (`POST /api/auth/login` -> bearer token on `https://webmail.noemt.dev/api/*`).
+- **Backend Endpoints (`mail`)**: `GET /api/mail/boxes`, `GET /api/mail/:box`, `GET /api/mail/:box/:uid`, `POST /api/send`, `GET /api/calendar`, `GET /api/notifications/unread`.
+
+## Build & Verify
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --debug
+flutter build ios --no-codesign
+```
