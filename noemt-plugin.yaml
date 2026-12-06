@@ -1,0 +1,15 @@
+id: mobile-mail
+name: Webmail Mobile & Tablet
+kind: client
+version: 1.0.0
+repo: https://git.noemt.dev/noemt/mobile-mail.git
+description: Dedicated Flutter Android and iOS phone/tablet Mail and Calendar client with inbox notifications, compose/reply, archive-to-docs, and adaptive split pane.
+requires:
+  - sso
+  - mail
+  - design
+optional:
+  - docs
+runtime:
+  type: flutter
+provides: {}
