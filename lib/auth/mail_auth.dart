@@ -181,6 +181,17 @@ class MailAuthClient {
   }
 
   Future<void> logout() async {
+    if (_cookie != null && _cookie!.isNotEmpty) {
+      try {
+        await _http.post(
+          Uri.parse('https://media.noemt.dev/app/api/logout'),
+          headers: authHeaders(),
+          body: '{}',
+        );
+      } catch (_) {
+        // Clear local credentials even when the server cannot be reached.
+      }
+    }
     _cookie = null;
     _jwt = null;
     _email = null;

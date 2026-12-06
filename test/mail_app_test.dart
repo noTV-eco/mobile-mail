@@ -11,6 +11,32 @@ import 'package:noemt_mail/models/mail_models.dart';
 import 'package:noemt_mail/ui/mail_home.dart';
 
 void main() {
+  for (final serverUnavailable in [false, true]) {
+    test('Logout revokes the server session before clearing local credentials (offline: $serverUnavailable)', () async {
+      final store = MemoryTokenStore();
+      await store.write(cookie: 'session', jwt: 'mail-token', email: 'me@noemt.dev');
+      var called = false;
+      final client = MockClient((req) async {
+        called = true;
+        expect(req.method, 'POST');
+        expect(req.url.toString(), 'https://media.noemt.dev/app/api/logout');
+        expect(req.headers['Cookie'], 'noemt_sso=session');
+        expect(req.headers['X-SSO-Cookie'], 'session');
+        expect((await store.read()).cookie, 'session');
+        if (serverUnavailable) throw http.ClientException('Offline');
+        return http.Response('{}', 200);
+      });
+      final auth = MailAuthClient(httpClient: client, store: store);
+      await auth.load();
+
+      await auth.logout();
+
+      expect(called, isTrue);
+      expect(auth.authHeaders(), isEmpty);
+      expect(await store.read(), (cookie: null, jwt: null, email: null));
+    });
+  }
+
   test('MailboxFolder & MailMessage parsing', () {
     final folder = MailboxFolder.fromJson({'name': 'Inbox', 'path': 'INBOX', 'unseen': 3, 'total': 42});
     expect(folder.unseen, 3);
