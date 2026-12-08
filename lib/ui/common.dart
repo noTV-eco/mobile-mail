@@ -1,8 +1,11 @@
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/mail_api.dart';
 import '../l10n.dart';
 import '../models/mail_models.dart';
+import '../theme.dart';
 
 /// Width breakpoints: phone (single pane), tablet (list + reader), wide tablet
 /// (folders + list + reader).
@@ -50,9 +53,6 @@ String senderLabel(MailMessage m) {
 String subjectLabel(MailMessage m) =>
     m.subject.isEmpty ? tr('noSubject') : m.subject;
 
-bool _sameDay(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
-
 String formatTime(BuildContext context, DateTime d) =>
     MaterialLocalizations.of(context).formatTimeOfDay(
       TimeOfDay.fromDateTime(d),
@@ -61,14 +61,54 @@ String formatTime(BuildContext context, DateTime d) =>
           L10n.language.value == 'de',
     );
 
-/// Compact date for list rows: time today, day+month this year, else the full short date.
+/// How far back a list date lies, used to pick its compact label.
+enum DayDistance { today, yesterday, thisWeek, thisYear, older }
+
+DayDistance dayDistance(DateTime d, DateTime now) {
+  final day = DateTime(d.year, d.month, d.day);
+  final today = DateTime(now.year, now.month, now.day);
+  final days = today.difference(day).inHours ~/ 24;
+  if (days <= 0) return DayDistance.today;
+  if (days == 1) return DayDistance.yesterday;
+  if (days < 7) return DayDistance.thisWeek;
+  if (d.year == now.year) return DayDistance.thisYear;
+  return DayDistance.older;
+}
+
+/// Compact date for list rows: time today, "Yesterday", weekday this week,
+/// day+month this year, else the full short date.
 String formatListDate(BuildContext context, DateTime? d, {DateTime? now}) {
   if (d == null) return '';
   final loc = MaterialLocalizations.of(context);
   final n = now ?? DateTime.now();
-  if (_sameDay(d, n)) return formatTime(context, d);
-  if (d.year == n.year) return loc.formatShortMonthDay(d);
-  return loc.formatCompactDate(d);
+  switch (dayDistance(d, n)) {
+    case DayDistance.today:
+      return formatTime(context, d);
+    case DayDistance.yesterday:
+      return tr('yesterday');
+    case DayDistance.thisWeek:
+      try {
+        return DateFormat.E(L10n.language.value).format(d);
+      } catch (_) {
+        return loc.formatShortMonthDay(d);
+      }
+    case DayDistance.thisYear:
+      return loc.formatShortMonthDay(d);
+    case DayDistance.older:
+      return loc.formatCompactDate(d);
+  }
+}
+
+/// Day heading for grouped lists (calendar): Today, Tomorrow, or a full date.
+String formatDayHeading(BuildContext context, DateTime d, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  final day = DateTime(d.year, d.month, d.day);
+  final today = DateTime(n.year, n.month, n.day);
+  final diff = day.difference(today).inHours ~/ 24;
+  if (diff == 0) return tr('today');
+  if (diff == 1) return tr('tomorrow');
+  if (diff == -1) return tr('yesterday');
+  return MaterialLocalizations.of(context).formatFullDate(d);
 }
 
 String formatFullDate(BuildContext context, DateTime? d) {
@@ -132,15 +172,21 @@ class StatusView extends StatelessWidget {
     super.key,
     required this.icon,
     required this.message,
+    this.title,
     this.actionLabel,
+    this.actionIcon,
     this.onAction,
     this.scrollable = false,
+    this.tone = StatusTone.neutral,
   });
 
   final IconData icon;
+  final String? title;
   final String message;
   final String? actionLabel;
+  final IconData? actionIcon;
   final VoidCallback? onAction;
+  final StatusTone tone;
 
   /// Wrap in a scrollable so a surrounding RefreshIndicator still works.
   final bool scrollable;
@@ -148,26 +194,66 @@ class StatusView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final error = tone == StatusTone.error;
     final content = Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 48, color: theme.colorScheme.outline),
-          const SizedBox(height: 12),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyLarge,
-          ),
-          if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 16),
-            FilledButton.tonal(onPressed: onAction, child: Text(actionLabel!)),
+      padding: const EdgeInsets.all(Space.xxl),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: error
+                    ? scheme.errorContainer
+                    : scheme.surfaceContainerHigh,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                icon,
+                size: 36,
+                color: error
+                    ? scheme.onErrorContainer
+                    : scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: Space.lg),
+            if (title != null) ...[
+              Text(
+                title!,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: Space.xs),
+            ],
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: (title == null
+                      ? theme.textTheme.bodyLarge
+                      : theme.textTheme.bodyMedium)
+                  ?.copyWith(
+                    color: title == null ? null : scheme.onSurfaceVariant,
+                  ),
+            ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: Space.xl),
+              FilledButton.tonalIcon(
+                onPressed: onAction,
+                icon: Icon(actionIcon ?? Icons.refresh),
+                label: Text(actionLabel!),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
-    if (!scrollable) return Center(child: content);
+    if (!scrollable) {
+      return Center(child: SingleChildScrollView(child: content));
+    }
     return LayoutBuilder(
       builder: (context, c) => SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -180,13 +266,333 @@ class StatusView extends StatelessWidget {
   }
 }
 
-void showSnack(BuildContext context, String message, {SnackBarAction? action}) {
+enum StatusTone { neutral, error }
+
+/// Thin inline error banner with a retry action (used when stale data is shown).
+class InlineErrorBanner extends StatelessWidget {
+  const InlineErrorBanner({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Space.lg, Space.xs, Space.xs, Space.xs),
+        child: Row(
+          children: [
+            Icon(Icons.cloud_off, size: 18, color: scheme.onErrorContainer),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Text(
+                message,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onErrorContainer,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: onRetry,
+              style: TextButton.styleFrom(
+                foregroundColor: scheme.onErrorContainer,
+              ),
+              child: Text(tr('retry')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Pulsing placeholder block used by the skeleton lists.
+class SkeletonBox extends StatelessWidget {
+  const SkeletonBox({
+    super.key,
+    this.width,
+    required this.height,
+    this.radius = Radii.sm,
+    this.circle = false,
+  });
+
+  final double? width;
+  final double height;
+  final double radius;
+  final bool circle;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(
+      color: MailColors.of(context).skeleton,
+      shape: circle ? BoxShape.circle : BoxShape.rectangle,
+      borderRadius: circle ? null : BorderRadius.circular(radius),
+    ),
+  );
+}
+
+/// Gently pulses its child; respects "reduce motion".
+class Pulse extends StatefulWidget {
+  const Pulse({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+    lowerBound: .45,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _c.value = 1;
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      FadeTransition(opacity: _c, child: widget.child);
+}
+
+/// Placeholder list shown while rows load for the first time.
+class SkeletonList extends StatelessWidget {
+  const SkeletonList({super.key, this.rows = 8, this.avatar = true});
+
+  final int rows;
+  final bool avatar;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: tr('loading'),
+    liveRegion: true,
+    child: ExcludeSemantics(
+      child: Pulse(
+        child: ListView.builder(
+          physics: const AlwaysScrollableScrollPhysics(),
+          itemCount: rows,
+          itemBuilder: (context, i) => Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.lg,
+              vertical: Space.md,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (avatar) ...[
+                  const SkeletonBox(width: 40, height: 40, circle: true),
+                  const SizedBox(width: Space.lg),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FractionallySizedBox(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: i.isEven ? .55 : .4,
+                              child: const SkeletonBox(height: 14),
+                            ),
+                          ),
+                          const SizedBox(width: Space.lg),
+                          const SkeletonBox(width: 36, height: 10),
+                        ],
+                      ),
+                      const SizedBox(height: Space.sm),
+                      FractionallySizedBox(
+                        widthFactor: i % 3 == 0 ? .9 : .75,
+                        child: const SkeletonBox(height: 12),
+                      ),
+                      const SizedBox(height: Space.sm - 2),
+                      FractionallySizedBox(
+                        widthFactor: i % 3 == 1 ? .6 : .8,
+                        child: const SkeletonBox(height: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The brand glyph (assets/brand/app_icon.png).
+class AppLogo extends StatelessWidget {
+  const AppLogo({super.key, this.size = 72});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Hero(
+    tag: 'app-logo',
+    child: Image.asset(
+      'assets/brand/app_icon.png',
+      width: size,
+      height: size,
+      filterQuality: FilterQuality.medium,
+      semanticLabel: tr('appTitle'),
+      errorBuilder: (_, _, _) => Icon(
+        Icons.mail_outline,
+        size: size * .7,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+    ),
+  );
+}
+
+/// Shown while the stored session is checked at start-up.
+class SplashView extends StatelessWidget {
+  const SplashView({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const AppLogo(size: 96),
+          const SizedBox(height: Space.xl),
+          SizedBox(
+            width: 120,
+            child: LinearProgressIndicator(
+              borderRadius: BorderRadius.circular(Radii.sm),
+              semanticsLabel: tr('loading'),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Section caption used above grouped lists.
+class SectionHeader extends StatelessWidget {
+  const SectionHeader(this.label, {super.key, this.padding});
+  final String label;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Padding(
+      padding:
+          padding ??
+          const EdgeInsets.fromLTRB(Space.lg, Space.xl, Space.lg, Space.sm),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Yes/no confirmation. [destructive] paints the confirm button in the error colour.
+Future<bool> confirmDialog(
+  BuildContext context, {
+  required String title,
+  String? message,
+  required String confirmLabel,
+  bool destructive = false,
+  IconData? icon,
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (c) {
+      final scheme = Theme.of(c).colorScheme;
+      return AlertDialog(
+        icon: icon == null ? null : Icon(icon),
+        title: Text(title),
+        content: message == null
+            ? null
+            : Text(message, maxLines: 6, overflow: TextOverflow.ellipsis),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(tr('cancel')),
+          ),
+          destructive
+              ? FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.error,
+                    foregroundColor: scheme.onError,
+                  ),
+                  onPressed: () => Navigator.pop(c, true),
+                  child: Text(confirmLabel),
+                )
+              : FilledButton(
+                  onPressed: () => Navigator.pop(c, true),
+                  child: Text(confirmLabel),
+                ),
+        ],
+      );
+    },
+  );
+  return result == true;
+}
+
+ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showSnack(
+  BuildContext context,
+  String message, {
+  SnackBarAction? action,
+  IconData? icon,
+  bool error = false,
+  Duration? duration,
+}) {
   final messenger = ScaffoldMessenger.maybeOf(context);
-  messenger?.hideCurrentSnackBar();
-  messenger?.showSnackBar(
+  if (messenger == null) return null;
+  final scheme = Theme.of(context).colorScheme;
+  if (error) HapticFeedback.heavyImpact();
+  messenger.hideCurrentSnackBar();
+  return messenger.showSnackBar(
     SnackBar(
-      content: Text(message),
+      content: Row(
+        children: [
+          if (icon != null || error) ...[
+            Icon(
+              icon ?? Icons.error_outline,
+              size: 20,
+              color: error ? scheme.errorContainer : scheme.onInverseSurface,
+            ),
+            const SizedBox(width: Space.md),
+          ],
+          Expanded(child: Text(message)),
+        ],
+      ),
       action: action,
+      duration: duration ?? const Duration(seconds: 4),
       behavior: SnackBarBehavior.floating,
     ),
   );

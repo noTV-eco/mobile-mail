@@ -215,6 +215,7 @@ const Map<String, String> kStringsEn = {
   // Notifications
   'notifChannel': 'New mail',
   'notifChannelDesc': 'New incoming mail and VIP alerts',
+  'yesterday': 'Yesterday',
 };
 
 const Map<String, String> kStringsDe = {
@@ -383,4 +384,5 @@ const Map<String, String> kStringsDe = {
 
   'notifChannel': 'Neue E-Mails',
   'notifChannelDesc': 'Neue eingehende E-Mails und VIP-Hinweise',
+  'yesterday': 'Gestern',
 };
