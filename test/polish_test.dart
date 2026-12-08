@@ -165,6 +165,16 @@ void main() {
     expect(jsonDecode(backend.moves.single.body), {'destination': 'Archive'});
   });
 
+  testWidgets('Wide tablets show a persistent folder pane', (tester) async {
+    final backend = FakeBackend();
+    await pumpHome(tester, backend, size: const Size(1280, 800));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byTooltip('Show folders'), findsNothing);
+    expect(find.widgetWithText(ListTile, 'Archive'), findsOneWidget);
+    expect(find.text('Select a message to read'), findsOneWidget);
+  });
+
   testWidgets('Empty unread filter offers to show all mail', (tester) async {
     final backend = FakeBackend(unreadEmpty: true);
     await pumpHome(tester, backend);

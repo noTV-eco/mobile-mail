@@ -54,6 +54,12 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
   bool _loading = true, _calendarLoading = false, _unread = false;
   bool _calendarLoaded = false, _fabExtended = true;
 
+  /// A follow-up page came back empty: stop auto-loading until a full refresh.
+  bool _exhausted = false;
+
+  /// Set after the first successful load; hides the offline banner.
+  bool _online = false;
+
   /// Swipe actions waiting for their undo window to pass, by message key.
   final Map<String, Future<void> Function()> _pending = {};
 
@@ -127,6 +133,8 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
             .where((m) => !_pending.containsKey(m.key))
             .toList();
         _messages = more ? [..._messages, ...fresh] : fresh;
+        _exhausted = more && result.messages.isEmpty;
+        _online = true;
         _total = result.total;
         _page = page;
         _loading = false;
@@ -610,9 +618,9 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
         itemBuilder: (_, i) {
           if (i == _messages.length) {
             // Infinite scroll: fetch the next page when the footer shows.
-            if (!_loading && _error == null) {
+            if (!_loading && _error == null && !_exhausted) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && !_loading && _error == null) {
+                if (mounted && !_loading && _error == null && !_exhausted) {
                   _refresh(more: true);
                 }
               });
@@ -1025,7 +1033,7 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
       ),
       body: Column(
         children: [
-          if (widget.session.offline)
+          if (widget.session.offline && !_online)
             MaterialBanner(
               content: Text(tr('offline')),
               leading: const Icon(Icons.cloud_off),
