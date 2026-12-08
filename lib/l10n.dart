@@ -30,6 +30,19 @@ class L10n {
 
   static Locale get locale => Locale(language.value);
 
+  /// Abbreviated weekday for [weekday] (DateTime.monday = 1 … sunday = 7).
+  static String shortWeekday(int weekday) => (language.value == 'de'
+      ? const ['Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.', 'So.']
+      : const [
+          'Mon',
+          'Tue',
+          'Wed',
+          'Thu',
+          'Fri',
+          'Sat',
+          'Sun',
+        ])[(weekday - 1) % 7];
+
   static String t(String key, [Map<String, Object?> params = const {}]) {
     final table = language.value == 'de' ? kStringsDe : kStringsEn;
     var s = table[key] ?? kStringsEn[key] ?? key;
@@ -216,6 +229,15 @@ const Map<String, String> kStringsEn = {
   'notifChannel': 'New mail',
   'notifChannelDesc': 'New incoming mail and VIP alerts',
   'yesterday': 'Yesterday',
+  'swipeToggleRead': 'Read / unread',
+  'deleteConfirm': 'Move this message to Trash?',
+  'deleteForeverConfirm': 'Delete this message forever?',
+  'allCaughtUp': 'All caught up',
+  'showAll': 'Show all',
+  'calendarEmptyTitle': 'Nothing planned',
+  'replyToLabel': 'Reply-To',
+  'ccBccShort': 'Cc/Bcc',
+  'composeBodyHint': 'Write your message',
 };
 
 const Map<String, String> kStringsDe = {
@@ -385,4 +407,13 @@ const Map<String, String> kStringsDe = {
   'notifChannel': 'Neue E-Mails',
   'notifChannelDesc': 'Neue eingehende E-Mails und VIP-Hinweise',
   'yesterday': 'Gestern',
+  'swipeToggleRead': 'Gelesen / ungelesen',
+  'deleteConfirm': 'Diese Nachricht in den Papierkorb verschieben?',
+  'deleteForeverConfirm': 'Diese Nachricht endgültig löschen?',
+  'allCaughtUp': 'Alles gelesen',
+  'showAll': 'Alle anzeigen',
+  'calendarEmptyTitle': 'Nichts geplant',
+  'replyToLabel': 'Antwort an',
+  'ccBccShort': 'Cc/Bcc',
+  'composeBodyHint': 'Nachricht schreiben',
 };

@@ -220,10 +220,7 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
                       semanticsLabel: tr('loading'),
                     ),
                   )
-                : Text(
-                    tr(_two ? 'verify' : 'signIn'),
-                    key: ValueKey(_two),
-                  ),
+                : Text(tr(_two ? 'verify' : 'signIn'), key: ValueKey(_two)),
           ),
         ),
         if (_two) ...[
@@ -244,8 +241,7 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.symmetric(
                 horizontal: Space.xl,
                 vertical: Space.xxl,

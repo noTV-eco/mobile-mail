@@ -111,26 +111,27 @@ class NoemtTheme {
     final bg = dark ? bgDark : bgLight;
     final panel = dark ? panelDark : panelLight;
     final line = dark ? lineDark : lineLight;
-    final scheme = ColorScheme.fromSeed(
-      seedColor: accent,
-      brightness: b,
-      surface: panel,
-    ).copyWith(
-      outlineVariant: line,
-      surfaceContainerLowest: dark ? bgDark : panelLight,
-      surfaceContainerLow: dark
-          ? const Color(0xFF13161C)
-          : const Color(0xFFF9FAFB),
-      surfaceContainer: dark
-          ? const Color(0xFF1A1D25)
-          : const Color(0xFFF1F2F5),
-      surfaceContainerHigh: dark
-          ? const Color(0xFF20242D)
-          : const Color(0xFFEBEDF0),
-      surfaceContainerHighest: dark
-          ? const Color(0xFF282C36)
-          : const Color(0xFFE4E6EA),
-    );
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: accent,
+          brightness: b,
+          surface: panel,
+        ).copyWith(
+          outlineVariant: line,
+          surfaceContainerLowest: dark ? bgDark : panelLight,
+          surfaceContainerLow: dark
+              ? const Color(0xFF13161C)
+              : const Color(0xFFF9FAFB),
+          surfaceContainer: dark
+              ? const Color(0xFF1A1D25)
+              : const Color(0xFFF1F2F5),
+          surfaceContainerHigh: dark
+              ? const Color(0xFF20242D)
+              : const Color(0xFFEBEDF0),
+          surfaceContainerHighest: dark
+              ? const Color(0xFF282C36)
+              : const Color(0xFFE4E6EA),
+        );
     final typography = Typography.material2021();
     final text = (dark ? typography.white : typography.black).apply(
       bodyColor: scheme.onSurface,
@@ -310,9 +311,7 @@ class NoemtTheme {
           borderRadius: BorderRadius.circular(Radii.md),
         ),
       ),
-      progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: scheme.primary,
-      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
       tooltipTheme: TooltipThemeData(
         waitDuration: const Duration(milliseconds: 400),
         decoration: BoxDecoration(

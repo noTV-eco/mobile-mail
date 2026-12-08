@@ -294,7 +294,7 @@ void main() {
     fail = false;
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
-    expect(find.text('No messages in INBOX.'), findsOneWidget);
+    expect(find.text('No messages in Inbox.'), findsOneWidget);
     tester.view.physicalSize = const Size(1000, 800);
     await tester.pumpAndSettle();
     expect(find.byType(NavigationRail), findsOneWidget);

@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/mail_api.dart';
@@ -32,6 +31,42 @@ IconData folderIcon(MailboxFolder f) => switch (f.kind) {
   FolderKind.trash => Icons.delete_outline,
   FolderKind.other => Icons.folder_outlined,
 };
+
+/// Icon for an attachment by MIME type, falling back to the file extension.
+IconData attachmentIcon(String contentType, String filename) {
+  final t = contentType.toLowerCase();
+  final n = filename.toLowerCase();
+  bool ext(List<String> list) => list.any((e) => n.endsWith('.$e'));
+  if (t.startsWith('image/') ||
+      ext(['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'svg'])) {
+    return Icons.image_outlined;
+  }
+  if (t.contains('pdf') || ext(['pdf'])) return Icons.picture_as_pdf_outlined;
+  if (t.startsWith('audio/') || ext(['mp3', 'm4a', 'wav', 'ogg', 'flac'])) {
+    return Icons.audiotrack_outlined;
+  }
+  if (t.startsWith('video/') || ext(['mp4', 'mov', 'mkv', 'webm'])) {
+    return Icons.movie_outlined;
+  }
+  if (t.contains('zip') ||
+      t.contains('compressed') ||
+      ext(['zip', 'gz', '7z', 'rar'])) {
+    return Icons.folder_zip_outlined;
+  }
+  if (t.contains('calendar') || ext(['ics'])) return Icons.event_outlined;
+  if (t.contains('sheet') ||
+      t.contains('excel') ||
+      ext(['xlsx', 'xls', 'csv', 'ods'])) {
+    return Icons.table_chart_outlined;
+  }
+  if (t.startsWith('text/') ||
+      t.contains('document') ||
+      t.contains('word') ||
+      ext(['doc', 'docx', 'odt', 'txt', 'md', 'rtf'])) {
+    return Icons.description_outlined;
+  }
+  return Icons.insert_drive_file_outlined;
+}
 
 String errorText(Object e) {
   if (e is MailApiException) return e.message;
@@ -87,11 +122,7 @@ String formatListDate(BuildContext context, DateTime? d, {DateTime? now}) {
     case DayDistance.yesterday:
       return tr('yesterday');
     case DayDistance.thisWeek:
-      try {
-        return DateFormat.E(L10n.language.value).format(d);
-      } catch (_) {
-        return loc.formatShortMonthDay(d);
-      }
+      return L10n.shortWeekday(d.weekday);
     case DayDistance.thisYear:
       return loc.formatShortMonthDay(d);
     case DayDistance.older:
@@ -232,12 +263,13 @@ class StatusView extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: (title == null
-                      ? theme.textTheme.bodyLarge
-                      : theme.textTheme.bodyMedium)
-                  ?.copyWith(
-                    color: title == null ? null : scheme.onSurfaceVariant,
-                  ),
+              style:
+                  (title == null
+                          ? theme.textTheme.bodyLarge
+                          : theme.textTheme.bodyMedium)
+                      ?.copyWith(
+                        color: title == null ? null : scheme.onSurfaceVariant,
+                      ),
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: Space.xl),
@@ -285,7 +317,12 @@ class InlineErrorBanner extends StatelessWidget {
     return Material(
       color: scheme.errorContainer,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(Space.lg, Space.xs, Space.xs, Space.xs),
+        padding: const EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.xs,
+          Space.xs,
+          Space.xs,
+        ),
         child: Row(
           children: [
             Icon(Icons.cloud_off, size: 18, color: scheme.onErrorContainer),
@@ -295,9 +332,8 @@ class InlineErrorBanner extends StatelessWidget {
                 message,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onErrorContainer,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onErrorContainer),
               ),
             ),
             TextButton(
@@ -511,9 +547,8 @@ class SectionHeader extends StatelessWidget {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-          color: Theme.of(context).colorScheme.primary,
-        ),
+        style: Theme.of(context).textTheme.labelLarge
+            ?.copyWith(color: Theme.of(context).colorScheme.primary),
       ),
     ),
   );
@@ -525,6 +560,7 @@ Future<bool> confirmDialog(
   required String title,
   String? message,
   required String confirmLabel,
+  String? cancelLabel,
   bool destructive = false,
   IconData? icon,
 }) async {
@@ -541,7 +577,7 @@ Future<bool> confirmDialog(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: Text(tr('cancel')),
+            child: Text(cancelLabel ?? tr('cancel')),
           ),
           destructive
               ? FilledButton(
