@@ -1,7 +1,7 @@
 name: noemt_mail
 description: Native Android and iOS phone/tablet Mail & Calendar client for noemt.dev Webmail.
 publish_to: "none"
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ^3.14.0
