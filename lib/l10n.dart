@@ -56,7 +56,7 @@ String tr(String key, [Map<String, Object?> params = const {}]) =>
     L10n.t(key, params);
 
 const Map<String, String> kStringsEn = {
-  'appTitle': 'noemt Mail',
+  'appTitle': 'noTV Mail',
   'loadMore': 'Load more',
   'newEvent': 'New event',
   'editEvent': 'Edit event',
@@ -222,7 +222,7 @@ const Map<String, String> kStringsEn = {
   'languageHint': 'The language follows your noemt account settings.',
   'mailboxes': 'Mailboxes',
   'signOut': 'Sign out',
-  'signOutConfirm': 'Sign out of noemt Mail on this device?',
+  'signOutConfirm': 'Sign out of noTV Mail on this device?',
   'offline': 'Offline: showing what could be loaded.',
 
   // Notifications
@@ -238,10 +238,23 @@ const Map<String, String> kStringsEn = {
   'replyToLabel': 'Reply-To',
   'ccBccShort': 'Cc/Bcc',
   'composeBodyHint': 'Write your message',
+
+  // Redesign
+  'filterAll': 'All',
+  'searchEmptyTitle': 'No matches',
+  'emptyFolderTitle': 'Nothing here',
+  'messageCount': '{count} messages',
+  'messageCountOne': '1 message',
+  'groupThisWeek': 'This week',
+  'groupThisYear': 'Earlier this year',
+  'groupOlder': 'Older',
+  'toRecipients': 'to {names}',
+  'loginHeadline': 'Your mail, calmly.',
+  'loginTagline': 'Mail and calendar from noemt.dev, in one quiet place.',
 };
 
 const Map<String, String> kStringsDe = {
-  'appTitle': 'noemt Mail',
+  'appTitle': 'noTV Mail',
   'loadMore': 'Weitere laden',
   'newEvent': 'Neuer Termin',
   'editEvent': 'Termin bearbeiten',
@@ -401,7 +414,7 @@ const Map<String, String> kStringsDe = {
   'languageHint': 'Die Sprache folgt den Einstellungen deines noemt-Kontos.',
   'mailboxes': 'Postfächer',
   'signOut': 'Abmelden',
-  'signOutConfirm': 'Auf diesem Gerät von noemt Mail abmelden?',
+  'signOutConfirm': 'Auf diesem Gerät von noTV Mail abmelden?',
   'offline': 'Offline: Es wird angezeigt, was geladen werden konnte.',
 
   'notifChannel': 'Neue E-Mails',
@@ -416,4 +429,16 @@ const Map<String, String> kStringsDe = {
   'replyToLabel': 'Antwort an',
   'ccBccShort': 'Cc/Bcc',
   'composeBodyHint': 'Nachricht schreiben',
+
+  'filterAll': 'Alle',
+  'searchEmptyTitle': 'Keine Treffer',
+  'emptyFolderTitle': 'Hier ist nichts',
+  'messageCount': '{count} Nachrichten',
+  'messageCountOne': '1 Nachricht',
+  'groupThisWeek': 'Diese Woche',
+  'groupThisYear': 'Früher in diesem Jahr',
+  'groupOlder': 'Älter',
+  'toRecipients': 'an {names}',
+  'loginHeadline': 'Deine E-Mails, in Ruhe.',
+  'loginTagline': 'E-Mail und Kalender von noemt.dev an einem ruhigen Ort.',
 };
