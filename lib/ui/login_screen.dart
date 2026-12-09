@@ -88,7 +88,6 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final wide = MediaQuery.sizeOf(context).width >= kSplitBreakpoint;
     final form = Column(
       key: ValueKey(_two),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,12 +95,12 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
       children: [
         Text(
           tr(_two ? 'twoFactorTitle' : 'signInTitle'),
-          style: theme.textTheme.titleLarge,
+          style: theme.textTheme.headlineMedium,
         ),
-        const SizedBox(height: Space.xs),
+        const SizedBox(height: Space.sm),
         Text(
           tr(_two ? 'twoFactorSubtitle' : 'signInSubtitle'),
-          style: theme.textTheme.bodyMedium?.copyWith(
+          style: theme.textTheme.bodyLarge?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
         ),
@@ -116,10 +115,7 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
             enableSuggestions: false,
             autofillHints: const [AutofillHints.username, AutofillHints.email],
             onSubmitted: (_) => _passwordFocus.requestFocus(),
-            decoration: InputDecoration(
-              labelText: tr('email'),
-              prefixIcon: const Icon(Icons.alternate_email_rounded),
-            ),
+            decoration: InputDecoration(labelText: tr('email')),
           ),
           const SizedBox(height: Space.md),
           TextField(
@@ -135,7 +131,6 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
             onSubmitted: (_) => _submit(),
             decoration: InputDecoration(
               labelText: tr('password'),
-              prefixIcon: const Icon(Icons.lock_outline_rounded),
               suffixIcon: IconButton(
                 tooltip: tr(_hide ? 'showPassword' : 'hidePassword'),
                 onPressed: () => setState(() => _hide = !_hide),
@@ -157,17 +152,15 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
             autocorrect: false,
             enableSuggestions: false,
             autofillHints: const [AutofillHints.oneTimeCode],
-            textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall?.copyWith(letterSpacing: 6),
-            decoration: InputDecoration(
-              labelText: tr('twoFactorCode'),
-              prefixIcon: const Icon(Icons.verified_user_outlined),
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
+            decoration: InputDecoration(labelText: tr('twoFactorCode')),
             onSubmitted: (_) => _submit(),
           ),
         AnimatedSize(
           duration: Motion.medium,
-          curve: Curves.easeOutCubic,
+          curve: Motion.standard,
           alignment: Alignment.topCenter,
           child: _error == null
               ? const SizedBox(width: double.infinity, height: Space.xl)
@@ -177,23 +170,19 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
                 ),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(64, 54)),
+          style: FilledButton.styleFrom(minimumSize: const Size(64, 52)),
           onPressed: _busy ? null : _submit,
-          child: AnimatedSwitcher(
-            duration: Motion.fast,
-            child: _busy
-                ? SizedBox(
-                    key: const ValueKey('busy'),
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: scheme.onSurface.withValues(alpha: .6),
-                      semanticsLabel: tr('loading'),
-                    ),
-                  )
-                : Text(tr(_two ? 'verify' : 'signIn'), key: ValueKey(_two)),
-          ),
+          child: _busy
+              ? SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: scheme.onSurface.withValues(alpha: .6),
+                    semanticsLabel: tr('loading'),
+                  ),
+                )
+              : Text(tr(_two ? 'verify' : 'signIn')),
         ),
         if (_two) ...[
           const SizedBox(height: Space.sm),
@@ -204,136 +193,50 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
         ],
       ],
     );
-    final card = Container(
-      padding: const EdgeInsets.all(Space.xl),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(Radii.xl),
-        border: theme.brightness == Brightness.dark
-            ? Border.all(color: scheme.outlineVariant)
-            : null,
-        boxShadow: [
-          BoxShadow(
-            color: scheme.shadow.withValues(alpha: .05),
-            blurRadius: 24,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: AnimatedSwitcher(
-        duration: Motion.medium,
-        transitionBuilder: (child, a) => FadeTransition(
-          opacity: a,
-          child: SlideTransition(
-            position: Tween(
-              begin: const Offset(0, .04),
-              end: Offset.zero,
-            ).animate(a),
-            child: child,
-          ),
+    final body = Center(
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(
+          Space.margin,
+          Space.xl,
+          Space.margin,
+          Space.xl,
         ),
-        child: form,
-      ),
-    );
-    final brand = Row(
-      children: [
-        const AppLogo(size: 44),
-        const SizedBox(width: Space.md),
-        const Flexible(child: Wordmark(size: 20)),
-      ],
-    );
-    final headline = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          tr('loginHeadline'),
-          style:
-              (wide
-                      ? theme.textTheme.displaySmall?.copyWith(fontSize: 44)
-                      : theme.textTheme.displaySmall)
-                  ?.copyWith(color: scheme.onSurface),
-        ),
-        const SizedBox(height: Space.md),
-        Text(
-          tr('loginTagline'),
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
-    final Widget body;
-    if (wide) {
-      body = Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(Space.xxl),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
-            child: Row(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: Space.xxl * 2),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        brand,
-                        const SizedBox(height: Space.xxl * 1.5),
-                        headline,
-                      ],
+                Row(
+                  children: [
+                    const AppLogo(size: 36),
+                    const SizedBox(width: Space.md),
+                    Flexible(
+                      child: Text(
+                        tr('appTitle'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-                SizedBox(width: 420, child: AutofillGroup(child: card)),
+                const SizedBox(height: Space.xxl + Space.sm),
+                AnimatedSwitcher(duration: Motion.medium, child: form),
               ],
             ),
           ),
         ),
-      );
-    } else {
-      body = Center(
-        child: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(
-            Space.lg,
-            Space.xl,
-            Space.lg,
-            Space.xl,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: AutofillGroup(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-                    child: brand,
-                  ),
-                  const SizedBox(height: Space.xxl),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-                    child: headline,
-                  ),
-                  const SizedBox(height: Space.xl + Space.sm),
-                  card,
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+      ),
+    );
     return PopScope(
       canPop: !_two,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_busy) _cancel2fa();
       },
-      child: Scaffold(
-        body: InkWash(child: SafeArea(child: body)),
-      ),
+      child: Scaffold(body: SafeArea(child: body)),
     );
   }
 }

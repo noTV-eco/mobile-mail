@@ -71,7 +71,7 @@ class _NoemtMailAppState extends State<NoemtMailApp> {
           child: child!,
         ),
         home: AnimatedSwitcher(
-          duration: Motion.slow,
+          duration: Motion.medium,
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
           child: _checking

@@ -13,7 +13,7 @@ import 'package:noemt_mail/theme.dart';
 import 'package:noemt_mail/ui/calendar_view.dart';
 import 'package:noemt_mail/ui/common.dart';
 import 'package:noemt_mail/ui/compose_screen.dart';
-import 'package:noemt_mail/ui/dock.dart';
+import 'package:noemt_mail/ui/toolbar.dart';
 import 'package:noemt_mail/ui/html_body.dart';
 import 'package:noemt_mail/ui/login_screen.dart';
 import 'package:noemt_mail/ui/mail_home.dart';
@@ -171,7 +171,7 @@ void main() {
     final backend = FakeBackend();
     await pumpHome(tester, backend, size: const Size(1280, 800));
     expect(tester.takeException(), isNull);
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(SectionSwitch), findsOneWidget);
     expect(find.byTooltip('Show folders'), findsNothing);
     expect(find.widgetWithText(ListTile, 'Archive'), findsOneWidget);
     expect(find.text('Select a message to read'), findsOneWidget);
@@ -182,7 +182,7 @@ void main() {
     await pumpHome(tester, backend);
     await tester.tap(find.byTooltip('Unread only'));
     await tester.pumpAndSettle();
-    expect(find.text('All caught up'), findsOneWidget);
+    expect(find.text('No unread messages'), findsOneWidget);
     await tester.tap(find.text('Show all'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Subject number 1'), findsOneWidget);
@@ -201,9 +201,12 @@ void main() {
         theme: dark ? NoemtTheme.dark() : NoemtTheme.light(),
       );
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Account'));
+      await tester.tap(find.byTooltip('Account'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(find.text('Account'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Calendar'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -314,15 +317,6 @@ void main() {
     expect(attachmentIcon('', 'blob'), Icons.insert_drive_file_outlined);
   });
 
-  test('Monograms use initials and a stable per-sender colour', () {
-    expect(monogram('Clara Weiss'), 'CW');
-    expect(monogram('clara.weiss@example.com'), 'C');
-    expect(monogram('Sender 42'), 'S');
-    expect(monogram('  '), '?');
-    expect(stableHash('a@b.dev'), stableHash('A@B.dev'));
-    expect(stableHash('a@b.dev'), isNot(stableHash('c@d.dev')));
-  });
-
   test('Plain bodies split quoted lines into their own blocks', () {
     final blocks = PlainMailBody.blocks(
       'Hello\n\nThanks!\n\n> On Monday you wrote:\n> Hi\n\nBye',
@@ -334,21 +328,56 @@ void main() {
     ]);
   });
 
-  testWidgets('Message list is grouped by day and the dock carries compose', (
+  testWidgets('Message list is grouped by day; the toolbar carries compose', (
     tester,
   ) async {
     final backend = FakeBackend();
     await pumpHome(tester, backend);
-    expect(find.text('TODAY'), findsOneWidget);
-    expect(find.byType(MailDock), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.byType(MailToolbar), findsOneWidget);
     expect(find.byTooltip('Compose'), findsOneWidget);
     expect(find.text('3 messages'), findsOneWidget);
     await tester.tap(find.text('Calendar'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('New event'), findsOneWidget);
-    await tester.tap(find.text('Account'));
+    expect(find.byTooltip('Compose'), findsNothing);
+    await tester.tap(find.byTooltip('Account'));
     await tester.pumpAndSettle();
-    expect(find.byType(DockActionButton), findsNothing);
+    expect(find.text('Sign out'), findsOneWidget);
+  });
+
+  testWidgets('Search opens from the toolbar and Cancel closes it', (
+    tester,
+  ) async {
+    final backend = FakeBackend();
+    await pumpHome(tester, backend);
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('Inbox'), findsNothing);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Inbox'), findsOneWidget);
+  });
+
+  testWidgets('Unread rows carry the margin marker, read rows do not', (
+    tester,
+  ) async {
+    final backend = FakeBackend();
+    await pumpHome(tester, backend);
+    final scales = tester
+        .widgetList<AnimatedScale>(
+          find.descendant(
+            of: find.byType(MessageTile),
+            matching: find.byType(AnimatedScale),
+          ),
+        )
+        .map((w) => w.scale)
+        .toList();
+    // Message 1 is unread, 2 and 3 have been read.
+    expect(scales, [1.0, 0.0, 0.0]);
   });
 
   test('Every tr() key used in lib/ exists in English and German', () {

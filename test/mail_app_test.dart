@@ -10,7 +10,7 @@ import 'package:noemt_mail/models/mail_models.dart';
 import 'package:noemt_mail/l10n.dart';
 import 'package:noemt_mail/ui/mail_home.dart';
 import 'package:noemt_mail/ui/compose_screen.dart';
-import 'package:noemt_mail/ui/dock.dart';
+import 'package:noemt_mail/ui/toolbar.dart';
 import 'package:noemt_mail/ui/html_body.dart';
 import 'package:noemt_mail/services/mail_notifications.dart';
 
@@ -290,15 +290,15 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(MailDock), findsOneWidget);
+    expect(find.byType(MailToolbar), findsOneWidget);
     expect(find.text('Unavailable'), findsOneWidget);
     fail = false;
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
-    expect(find.text('No messages in Inbox.'), findsOneWidget);
+    expect(find.text('Inbox is empty'), findsOneWidget);
     tester.view.physicalSize = const Size(1000, 800);
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(SectionSwitch), findsOneWidget);
     expect(find.text('Select a message to read'), findsOneWidget);
   });
   testWidgets(

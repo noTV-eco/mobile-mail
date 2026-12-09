@@ -9,10 +9,11 @@ import 'common.dart';
 /// What a horizontal swipe on a message row does.
 enum SwipeAction { archive, trash, deleteForever, toggleRead }
 
-/// One row in the message list: monogram, sender + date, subject, preview,
-/// and unread/star/attachment markers. Rows float as rounded cards inside the
-/// list gutter. Swipes are wired by the caller via [startAction]
-/// (left-to-right) and [endAction] (right-to-left).
+/// One row in the message list: a plain typographic block. Sender and time
+/// on the first line, subject, then two lines of preview. Unread rows are set
+/// heavier and carry a small red square hung in the left margin. Swipes are
+/// wired by the caller via [startAction] (left-to-right) and [endAction]
+/// (right-to-left).
 class MessageTile extends StatefulWidget {
   const MessageTile({
     super.key,
@@ -47,171 +48,121 @@ class _MessageTileState extends State<MessageTile> {
   /// Whether the current swipe has passed the threshold (drives the icon pop).
   bool _reached = false;
 
-  static const _gutter = EdgeInsets.symmetric(
-    horizontal: Space.sm,
-    vertical: 1,
-  );
-  static final _shape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(Radii.lg + 2),
-  );
-
   Widget _row(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final colors = MailColors.of(context);
     final m = widget.message;
     final unread = !m.seen;
-    final sender = senderLabel(m);
     final date = formatListDate(context, m.date, now: widget.now);
     final muted = scheme.onSurfaceVariant;
     final preview = m.preview.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final figures = const [FontFeature.tabularFigures()];
 
-    return Padding(
-      padding: _gutter,
-      child: Material(
-        color: widget.selected
-            ? scheme.primaryContainer.withValues(
-                alpha: theme.brightness == Brightness.dark ? .55 : .8,
-              )
-            : Colors.transparent,
-        shape: _shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: widget.onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 76),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.md,
-                Space.md + 2,
-                Space.md,
-                Space.md + 2,
+    return Material(
+      color: widget.selected ? scheme.surfaceContainer : scheme.surface,
+      child: InkWell(
+        onTap: widget.onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.margin,
+            Space.md,
+            Space.margin - Space.xs,
+            Space.md + Space.xs,
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // Hanging unread marker, inside the left margin.
+              PositionedDirectional(
+                start: -Space.margin + 9,
+                top: 7,
+                child: AnimatedScale(
+                  scale: unread ? 1 : 0,
+                  duration: Motion.fast,
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    color: MailColors.of(context).unread,
+                  ),
+                ),
               ),
-              child: Row(
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Hero(
-                    tag: 'avatar-${m.key}',
-                    child: SenderAvatar(
-                      label: sender,
-                      seed: m.sender?.address,
-                      radius: 22,
-                    ),
-                  ),
-                  const SizedBox(width: Space.md + 2),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                sender,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: unread
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: unread
-                                      ? scheme.onSurface
-                                      : scheme.onSurface.withValues(alpha: .82),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: Space.sm),
-                            AnimatedSwitcher(
-                              duration: Motion.fast,
-                              transitionBuilder: (c, a) =>
-                                  ScaleTransition(scale: a, child: c),
-                              child: unread
-                                  ? Container(
-                                      key: const ValueKey('dot'),
-                                      width: 8,
-                                      height: 8,
-                                      margin: const EdgeInsets.only(
-                                        right: Space.xs + 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: scheme.primary,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    )
-                                  : const SizedBox.shrink(key: ValueKey('no')),
-                            ),
-                            Text(
-                              date,
-                              maxLines: 1,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: unread ? scheme.primary : muted,
-                                fontWeight: unread
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                letterSpacing: 0,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: Space.xxs),
-                        Text(
-                          subjectLabel(m),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          senderLabel(m),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
+                          style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: unread
                                 ? FontWeight.w600
                                 : FontWeight.w400,
-                            color: unread
-                                ? scheme.onSurface
-                                : scheme.onSurface.withValues(alpha: .78),
-                            height: 1.3,
                           ),
                         ),
-                        if (preview.isNotEmpty ||
-                            m.hasAttachments ||
-                            m.flagged) ...[
-                          const SizedBox(height: Space.xxs),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  preview,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: muted,
-                                    height: 1.35,
-                                  ),
-                                ),
-                              ),
-                              if (m.hasAttachments) ...[
-                                const SizedBox(width: Space.sm),
-                                Icon(
-                                  Icons.attach_file_rounded,
-                                  size: 16,
-                                  color: muted,
-                                ),
-                              ],
-                              if (m.flagged) ...[
-                                const SizedBox(width: Space.xs),
-                                Icon(
-                                  Icons.star_rounded,
-                                  size: 18,
-                                  color: colors.star,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: Space.md),
+                      Text(
+                        date,
+                        maxLines: 1,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: unread ? scheme.onSurface : muted,
+                          fontWeight: unread
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          fontFeatures: figures,
+                        ),
+                      ),
+                    ],
                   ),
+                  const SizedBox(height: Space.xxs),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          subjectLabel(m),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: unread
+                                ? FontWeight.w500
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                      if (m.hasAttachments) ...[
+                        const SizedBox(width: Space.sm),
+                        Icon(Icons.attach_file_rounded, size: 16, color: muted),
+                      ],
+                      if (m.flagged) ...[
+                        const SizedBox(width: Space.xs),
+                        Icon(
+                          Icons.star_rounded,
+                          size: 18,
+                          color: scheme.onSurface,
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (preview.isNotEmpty) ...[
+                    const SizedBox(height: Space.xxs),
+                    Text(
+                      preview,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: muted,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
                 ],
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -291,13 +242,13 @@ class _SwipeBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final colors = MailColors.of(context);
     final a = action;
     if (a == null) return const SizedBox.shrink();
+    // Blue moves mail somewhere, red destroys it, ink just marks it.
     final (Color bg, Color fg, IconData icon, String label) = switch (a) {
       SwipeAction.archive => (
-        colors.archive,
-        colors.onArchive,
+        scheme.primary,
+        scheme.onPrimary,
         Icons.archive_outlined,
         tr('archive'),
       ),
@@ -314,15 +265,15 @@ class _SwipeBackground extends StatelessWidget {
         tr('deleteForever'),
       ),
       SwipeAction.toggleRead => (
-        scheme.primary,
-        scheme.onPrimary,
+        scheme.onSurface,
+        scheme.surface,
         Icons.mark_email_unread_outlined,
         tr('swipeToggleRead'),
       ),
     };
     final children = [
       AnimatedScale(
-        scale: reached ? 1.2 : .9,
+        scale: reached ? 1.15 : .9,
         duration: Motion.fast,
         curve: Curves.easeOutBack,
         child: Icon(icon, color: fg),
@@ -337,21 +288,15 @@ class _SwipeBackground extends StatelessWidget {
         ),
       ),
     ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 1),
-      child: AnimatedContainer(
-        duration: Motion.fast,
-        decoration: BoxDecoration(
-          color: reached ? bg : Color.lerp(bg, scheme.surface, .25),
-          borderRadius: BorderRadius.circular(Radii.lg + 2),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: Space.xl),
-        child: Row(
-          mainAxisAlignment: start
-              ? MainAxisAlignment.start
-              : MainAxisAlignment.end,
-          children: start ? children : children.reversed.toList(),
-        ),
+    return AnimatedContainer(
+      duration: Motion.fast,
+      color: reached ? bg : Color.lerp(bg, scheme.surface, .3),
+      padding: const EdgeInsets.symmetric(horizontal: Space.margin),
+      child: Row(
+        mainAxisAlignment: start
+            ? MainAxisAlignment.start
+            : MainAxisAlignment.end,
+        children: start ? children : children.reversed.toList(),
       ),
     );
   }

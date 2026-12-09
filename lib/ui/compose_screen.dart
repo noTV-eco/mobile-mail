@@ -6,6 +6,7 @@ import '../api/mail_api.dart';
 import '../models/mail_models.dart';
 import '../l10n.dart';
 import '../theme.dart';
+import 'airmail_stripe.dart';
 import 'common.dart';
 
 class ComposeScreen extends StatefulWidget {
@@ -68,7 +69,6 @@ class _ComposeScreenState extends State<ComposeScreen> {
           confirmLabel: tr('discard'),
           cancelLabel: tr('keepEditing'),
           destructive: true,
-          icon: Icons.delete_sweep_outlined,
         );
     if (discard && mounted) {
       setState(() => _sent = true);
@@ -145,7 +145,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
       showSnack(
         context,
         tr(result.sentCopySaved ? 'messageSent' : 'sentCopyWarning'),
-        icon: result.sentCopySaved ? Icons.send : Icons.warning_amber,
+        error: !result.sentCopySaved,
       );
       setState(() => _sent = true);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -183,10 +183,10 @@ class _ComposeScreenState extends State<ComposeScreen> {
         child: Row(
           children: [
             ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 64),
+              constraints: const BoxConstraints(minWidth: 72),
               child: Text(
                 label,
-                style: theme.textTheme.labelLarge?.copyWith(
+                style: theme.textTheme.bodyLarge?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -234,38 +234,47 @@ class _ComposeScreenState extends State<ComposeScreen> {
       },
       child: Scaffold(
         backgroundColor: scheme.surface,
-        appBar: AppBar(
-          backgroundColor: scheme.surface,
-          title: Text(tr('newMessage')),
-          actions: [
-            IconButton(
-              tooltip: tr('addAttachment'),
-              onPressed: _sending ? null : _pick,
-              icon: const Icon(Icons.attach_file_rounded),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(right: Space.sm),
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-                  minimumSize: const Size(48, 40),
-                  tapTargetSize: MaterialTapTargetSize.padded,
-                ),
-                onPressed: _sending ? null : _send,
-                icon: _sending
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: scheme.onSurface.withValues(alpha: .6),
+        appBar: PreferredSize(
+          preferredSize: const Size.fromHeight(kToolbarHeight + 5),
+          child: Column(
+            children: [
+              SizedBox(height: MediaQuery.paddingOf(context).top),
+              const AirmailStripe(),
+              AppBar(
+                primary: false,
+                backgroundColor: scheme.surface,
+                title: Text(tr('newMessage')),
+                shape: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+                actions: [
+                  IconButton(
+                    tooltip: tr('addAttachment'),
+                    onPressed: _sending ? null : _pick,
+                    icon: const Icon(Icons.attach_file_rounded),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: Space.md),
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.lg,
                         ),
-                      )
-                    : const Icon(Icons.send_rounded, size: 18),
-                label: Text(tr(_sending ? 'sending' : 'send')),
+                        minimumSize: const Size(64, 40),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                      ),
+                      onPressed: _sending ? null : _send,
+                      child: Text(tr(_sending ? 'sending' : 'send')),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+              SizedBox(
+                height: 2,
+                child: _sending
+                    ? const LinearProgressIndicator(minHeight: 2)
+                    : null,
+              ),
+            ],
+          ),
         ),
         body: SafeArea(
           top: false,
@@ -294,52 +303,25 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: Space.lg,
-                      vertical: Space.sm + 2,
+                      vertical: Space.lg,
                     ),
                     child: Row(
                       children: [
                         ConstrainedBox(
-                          constraints: const BoxConstraints(minWidth: 64),
+                          constraints: const BoxConstraints(minWidth: 72),
                           child: Text(
                             tr('from'),
-                            style: theme.textTheme.labelLarge?.copyWith(
+                            style: theme.textTheme.bodyLarge?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
                         ),
                         Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.fromLTRB(
-                              Space.xs,
-                              Space.xs,
-                              Space.md,
-                              Space.xs,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(Radii.pill),
-                              border: Border.all(color: scheme.outlineVariant),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SenderAvatar(
-                                  label: widget.fromAccount!,
-                                  radius: 12,
-                                ),
-                                const SizedBox(width: Space.sm),
-                                Flexible(
-                                  child: Text(
-                                    widget.fromAccount!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                          child: Text(
+                            widget.fromAccount!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyLarge,
                           ),
                         ),
                       ],
@@ -379,8 +361,14 @@ class _ComposeScreenState extends State<ComposeScreen> {
                       Space.lg,
                       0,
                     ),
-                    child: Eyebrow(
-                      '${tr('attachments')} · ${_attachments.length} · ${formatBytes(totalSize)}',
+                    child: Text(
+                      tr('attachmentsSummary', {
+                        'count': _attachments.length,
+                        'size': formatBytes(totalSize),
+                      }),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                   Padding(
@@ -403,7 +391,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                                 size: 18,
                               ),
                               label: Text(
-                                '${a.filename} · ${formatBytes(a.size)}',
+                                '${a.filename}  ${formatBytes(a.size)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -432,7 +420,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     keyboardType: TextInputType.multiline,
                     textInputAction: TextInputAction.newline,
                     textCapitalization: TextCapitalization.sentences,
-                    style: theme.textTheme.bodyLarge?.copyWith(height: 1.6),
+                    style: theme.textTheme.bodyLarge?.copyWith(height: 1.55),
                     decoration: InputDecoration(
                       hintText: tr('composeBodyHint'),
                       border: InputBorder.none,

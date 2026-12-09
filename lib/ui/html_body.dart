@@ -74,8 +74,8 @@ String emailDocument(String sanitizedHtml, {bool allowRemoteImages = false}) {
       'img{max-width:100%!important;height:auto!important}'
       'table,tbody,tr,td,th,div,center{max-width:100%!important;min-width:0!important;box-sizing:border-box!important}'
       'table[width],td[width]{width:auto!important}'
-      'a{color:#2547c9}pre{white-space:pre-wrap}'
-      'blockquote{margin:8px 0;padding-left:12px;border-left:3px solid #c9d3f5;color:#5a6377}'
+      'a{color:#1f2023}pre{white-space:pre-wrap}'
+      'blockquote{margin:8px 0;padding-left:12px;border-left:2px solid #e4e4e7;color:#626469}'
       '</style></head><body>$sanitizedHtml</body></html>';
 }
 
@@ -205,11 +205,9 @@ class _HtmlMailBodyState extends State<HtmlMailBody> {
         ? Material(
             color: scheme.surfaceContainerLow,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+              padding: const EdgeInsets.fromLTRB(24, 4, 8, 4),
               child: Row(
                 children: [
-                  Icon(Icons.shield_outlined, size: 18, color: scheme.primary),
-                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       tr('imagesBlocked'),
@@ -233,7 +231,7 @@ class _HtmlMailBodyState extends State<HtmlMailBody> {
     final body = controller != null
         ? WebViewWidget(controller: controller)
         : SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(24),
             child: PlainMailBody(text: htmlToPlainText(widget.html)),
           );
     return Column(
@@ -276,7 +274,7 @@ class PlainMailBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final style = theme.textTheme.bodyLarge?.copyWith(height: 1.6);
+    final style = theme.textTheme.bodyLarge?.copyWith(height: 1.55);
     return SelectionArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -289,8 +287,8 @@ class PlainMailBody extends StatelessWidget {
                     decoration: BoxDecoration(
                       border: Border(
                         left: BorderSide(
-                          color: scheme.primary.withValues(alpha: .35),
-                          width: 3,
+                          color: scheme.outlineVariant,
+                          width: 2,
                         ),
                       ),
                     ),

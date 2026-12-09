@@ -105,7 +105,6 @@ class _EventScreenState extends State<EventScreen> {
       message: widget.event?.title,
       confirmLabel: tr('delete'),
       destructive: true,
-      icon: Icons.event_busy_outlined,
     );
     if (yes && mounted) {
       await _perform(() => widget.api.deleteEvent(widget.event!.id));
@@ -142,7 +141,7 @@ class _EventScreenState extends State<EventScreen> {
                 icon: const Icon(Icons.delete_outline),
               ),
             Padding(
-              padding: const EdgeInsets.only(right: Space.sm),
+              padding: const EdgeInsets.only(right: Space.md),
               child: FilledButton(
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: Space.lg),
@@ -154,11 +153,12 @@ class _EventScreenState extends State<EventScreen> {
               ),
             ),
           ],
+          shape: Border(bottom: BorderSide(color: scheme.outlineVariant)),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(2),
             child: SizedBox(
               height: 2,
-              child: _busy ? const LinearProgressIndicator() : null,
+              child: _busy ? const LinearProgressIndicator(minHeight: 2) : null,
             ),
           ),
         ),
@@ -171,7 +171,10 @@ class _EventScreenState extends State<EventScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
                 child: ListView(
-                  padding: const EdgeInsets.all(Space.lg),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.margin,
+                    vertical: Space.lg,
+                  ),
                   children: [
                     AnimatedSize(
                       duration: Motion.medium,
@@ -189,7 +192,7 @@ class _EventScreenState extends State<EventScreen> {
                       autofocus: widget.event == null,
                       textInputAction: TextInputAction.next,
                       textCapitalization: TextCapitalization.sentences,
-                      style: theme.textTheme.headlineSmall,
+                      style: theme.textTheme.titleLarge,
                       maxLines: null,
                       decoration: InputDecoration(
                         hintText: tr('eventTitle'),
@@ -199,67 +202,55 @@ class _EventScreenState extends State<EventScreen> {
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(
-                          horizontal: Space.xs,
                           vertical: Space.md,
                         ),
                       ),
                     ),
-                    const SizedBox(height: Space.md),
-                    Card(
-                      child: Column(
-                        children: [
-                          SwitchListTile(
-                            secondary: const Icon(Icons.wb_sunny_outlined),
-                            title: Text(tr('allDay')),
-                            value: _allDay,
-                            onChanged: (v) => setState(() {
-                              HapticFeedback.selectionClick();
-                              _allDay = v;
-                              if (v) {
-                                _start = DateTime(
-                                  _start.year,
-                                  _start.month,
-                                  _start.day,
-                                );
-                                _end = DateTime(
-                                  _end.year,
-                                  _end.month,
-                                  _end.day,
-                                );
-                                if (!_end.isAfter(_start)) {
-                                  _end = _start.add(const Duration(days: 1));
-                                }
+                    const Divider(),
+                    Column(
+                      children: [
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(tr('allDay')),
+                          value: _allDay,
+                          onChanged: (v) => setState(() {
+                            HapticFeedback.selectionClick();
+                            _allDay = v;
+                            if (v) {
+                              _start = DateTime(
+                                _start.year,
+                                _start.month,
+                                _start.day,
+                              );
+                              _end = DateTime(_end.year, _end.month, _end.day);
+                              if (!_end.isAfter(_start)) {
+                                _end = _start.add(const Duration(days: 1));
                               }
-                            }),
-                          ),
-                          const Divider(indent: Space.lg, endIndent: Space.lg),
-                          _WhenRow(
-                            label: tr('start'),
-                            value: _when(_start),
-                            icon: Icons.play_circle_outline_rounded,
-                            onTap: () => _date(true),
-                          ),
-                          _WhenRow(
-                            label: tr('end'),
-                            value: _when(_end),
-                            icon: Icons.stop_circle_outlined,
-                            error: invalidRange,
-                            onTap: () => _date(false),
-                          ),
-                          const SizedBox(height: Space.xs),
-                        ],
-                      ),
+                            }
+                          }),
+                        ),
+                        const Divider(),
+                        _WhenRow(
+                          label: tr('start'),
+                          value: _when(_start),
+                          onTap: () => _date(true),
+                        ),
+                        const Divider(),
+                        _WhenRow(
+                          label: tr('end'),
+                          value: _when(_end),
+                          error: invalidRange,
+                          onTap: () => _date(false),
+                        ),
+                        const Divider(),
+                      ],
                     ),
-                    const SizedBox(height: Space.lg),
+                    const SizedBox(height: Space.xl),
                     TextField(
                       controller: _location,
                       textInputAction: TextInputAction.next,
                       textCapitalization: TextCapitalization.words,
-                      decoration: InputDecoration(
-                        labelText: tr('location'),
-                        prefixIcon: const Icon(Icons.place_outlined),
-                        fillColor: scheme.surface,
-                      ),
+                      decoration: InputDecoration(labelText: tr('location')),
                     ),
                     const SizedBox(height: Space.md),
                     TextField(
@@ -271,11 +262,6 @@ class _EventScreenState extends State<EventScreen> {
                       decoration: InputDecoration(
                         labelText: tr('details'),
                         alignLabelWithHint: true,
-                        fillColor: scheme.surface,
-                        prefixIcon: const Padding(
-                          padding: EdgeInsets.only(bottom: 64),
-                          child: Icon(Icons.notes_rounded),
-                        ),
                       ),
                     ),
                   ],
@@ -289,17 +275,15 @@ class _EventScreenState extends State<EventScreen> {
   }
 }
 
-/// Start/end row: small caption above a large date, tap to pick.
+/// Start/end row: label on the left, the date on the right; tap to pick.
 class _WhenRow extends StatelessWidget {
   const _WhenRow({
     required this.label,
     required this.value,
-    required this.icon,
     required this.onTap,
     this.error = false,
   });
   final String label, value;
-  final IconData icon;
   final VoidCallback onTap;
   final bool error;
 
@@ -310,32 +294,26 @@ class _WhenRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          Space.lg,
-          Space.md,
-          Space.lg,
-          Space.md,
-        ),
+        padding: const EdgeInsets.symmetric(vertical: Space.md),
         child: Row(
           children: [
-            Icon(icon, color: scheme.onSurfaceVariant),
-            const SizedBox(width: Space.lg),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Eyebrow(label),
-                  const SizedBox(height: Space.xxs),
-                  Text(
-                    value,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: error ? scheme.error : null,
-                    ),
-                  ),
-                ],
+            Text(
+              label,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
             ),
-            Icon(Icons.edit_calendar_outlined, color: scheme.primary),
+            const SizedBox(width: Space.lg),
+            Expanded(
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: error ? scheme.error : null,
+                ),
+              ),
+            ),
           ],
         ),
       ),

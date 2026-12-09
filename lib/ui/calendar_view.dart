@@ -34,8 +34,8 @@ List<(DateTime day, List<CalendarEventItem> events)> groupEventsByDay(
   return out;
 }
 
-/// Agenda: a two-week strip on top, then day groups with a large date column
-/// and event cards. Past events are folded away behind a toggle.
+/// Agenda: a two-week strip on top, then day groups with plain headings and
+/// event rows. Past events are folded away behind a toggle.
 class CalendarAgenda extends StatefulWidget {
   const CalendarAgenda({
     super.key,
@@ -51,7 +51,7 @@ class CalendarAgenda extends StatefulWidget {
   final Future<void> Function() onRefresh;
   final DateTime? now;
 
-  /// Room below the last group (the floating dock on phones).
+  /// Room below the last group.
   final double bottomPadding;
 
   @override
@@ -74,8 +74,8 @@ class _CalendarAgendaState extends State<CalendarAgenda> {
     if (ctx != null) {
       Scrollable.ensureVisible(
         ctx,
-        duration: Motion.slow,
-        curve: Motion.emphasized,
+        duration: Motion.medium,
+        curve: Motion.standard,
       );
     }
   }
@@ -134,15 +134,15 @@ class _CalendarAgendaState extends State<CalendarAgenda> {
             SliverFillRemaining(
               hasScrollBody: false,
               child: StatusView(
-                icon: Icons.event_available_outlined,
                 title: tr('calendarEmptyTitle'),
                 message: tr('calendarEmpty'),
               ),
             ),
-          for (final (day, events) in groups)
+          for (final (i, (day, events)) in groups.indexed)
             SliverToBoxAdapter(
               child: _DayGroup(
                 key: _keyFor(day),
+                first: i == 0,
                 day: day,
                 today: today,
                 now: now,
@@ -157,7 +157,8 @@ class _CalendarAgendaState extends State<CalendarAgenda> {
   }
 }
 
-/// Fourteen days from today; today is inked, days with events get a dot.
+/// Fourteen days from today as plain text; today sits in an ink box, the
+/// picked day is outlined, days with events get a short line underneath.
 class _WeekStrip extends StatelessWidget {
   const _WeekStrip({
     required this.today,
@@ -176,8 +177,11 @@ class _WeekStrip extends StatelessWidget {
     final loc = MaterialLocalizations.of(context);
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3,
-      child: SizedBox(
-        height: 84,
+      child: Container(
+        height: 80,
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+        ),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(
@@ -187,7 +191,7 @@ class _WeekStrip extends StatelessWidget {
             Space.sm,
           ),
           itemCount: 14,
-          separatorBuilder: (_, _) => const SizedBox(width: Space.sm),
+          separatorBuilder: (_, _) => const SizedBox(width: Space.xs),
           itemBuilder: (context, i) {
             final d = DateTime(today.year, today.month, today.day + i);
             final isToday = i == 0;
@@ -200,30 +204,27 @@ class _WeekStrip extends StatelessWidget {
               label: loc.formatFullDate(d),
               excludeSemantics: true,
               child: Material(
-                color: isToday
-                    ? scheme.primary
-                    : (isSelected ? scheme.primaryContainer : scheme.surface),
+                color: isToday ? scheme.primary : scheme.surface,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(Radii.lg),
-                  side: isToday || isSelected
-                      ? BorderSide.none
-                      : BorderSide(color: scheme.outlineVariant),
+                  borderRadius: BorderRadius.circular(Radii.base),
+                  side: isSelected && !isToday
+                      ? BorderSide(color: scheme.onSurface)
+                      : BorderSide.none,
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => onPick(d),
                   child: SizedBox(
-                    width: 50,
+                    width: 46,
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          L10n.shortWeekday(d.weekday).toUpperCase(),
+                          L10n.shortWeekday(d.weekday),
                           style: theme.textTheme.labelSmall?.copyWith(
-                            fontSize: 10,
-                            letterSpacing: .6,
+                            fontWeight: FontWeight.w400,
                             color: isToday
-                                ? scheme.onPrimary.withValues(alpha: .8)
+                                ? scheme.onPrimary
                                 : scheme.onSurfaceVariant,
                           ),
                         ),
@@ -232,20 +233,14 @@ class _WeekStrip extends StatelessWidget {
                           '${d.day}',
                           style: theme.textTheme.titleMedium?.copyWith(
                             color: fg,
-                            fontWeight: FontWeight.w700,
-                            height: 1.1,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                         const SizedBox(height: Space.xs),
                         Container(
-                          width: 5,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: busy
-                                ? (isToday ? scheme.onPrimary : scheme.primary)
-                                : Colors.transparent,
-                          ),
+                          width: 12,
+                          height: 2,
+                          color: busy ? fg : Colors.transparent,
                         ),
                       ],
                     ),
@@ -260,7 +255,8 @@ class _WeekStrip extends StatelessWidget {
   }
 }
 
-/// One day: big day number and weekday on the left, events on the right.
+/// One day: a plain heading, then its events as rows. Groups are separated
+/// by a rule.
 class _DayGroup extends StatelessWidget {
   const _DayGroup({
     super.key,
@@ -269,81 +265,59 @@ class _DayGroup extends StatelessWidget {
     required this.now,
     required this.events,
     required this.onOpen,
+    this.first = false,
   });
   final DateTime day, today, now;
   final List<CalendarEventItem> events;
   final void Function(CalendarEventItem) onOpen;
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isToday = day == today;
-    final dateColor = isToday ? scheme.primary : scheme.onSurface;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.md, 0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Container(
+      margin: EdgeInsets.only(top: first ? Space.sm : Space.md),
+      decoration: first
+          ? null
+          : BoxDecoration(
+              border: Border(top: BorderSide(color: scheme.outlineVariant)),
+            ),
+      padding: const EdgeInsets.only(top: Space.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: 52,
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.3,
-              child: Column(
-                children: [
-                  Text(
-                    '${day.day}',
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      color: dateColor,
-                      height: 1.05,
-                    ),
-                  ),
-                  Text(
-                    L10n.shortWeekday(day.weekday).toUpperCase(),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: isToday ? scheme.primary : scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+          Semantics(
+            header: true,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.margin,
+                0,
+                Space.margin,
+                Space.xs,
+              ),
+              child: Text(
+                formatDayHeading(context, day, now: now),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),
-          const SizedBox(width: Space.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Padding(
-                    padding: const EdgeInsets.only(
-                      top: Space.xs,
-                      bottom: Space.sm,
-                    ),
-                    child: Eyebrow(
-                      formatDayHeading(context, day, now: now),
-                      color: isToday ? scheme.primary : null,
-                    ),
-                  ),
-                ),
-                for (final e in events)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: Space.sm),
-                    child: EventCard(
-                      event: e,
-                      past: !e.isCurrentOrUpcoming(now),
-                      onTap: () => onOpen(e),
-                    ),
-                  ),
-              ],
+          for (final e in events)
+            EventCard(
+              event: e,
+              past: !e.isCurrentOrUpcoming(now),
+              onTap: () => onOpen(e),
             ),
-          ),
         ],
       ),
     );
   }
 }
 
+/// One event as a flat row: its own colour as a thin bar, time, title, place.
 class EventCard extends StatelessWidget {
   const EventCard({
     super.key,
@@ -360,120 +334,85 @@ class EventCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
     final e = event;
-    final accent = parseEventColor(e.color) ?? scheme.primary;
+    final accent = parseEventColor(e.color) ?? scheme.onSurfaceVariant;
     final time = e.allDay
         ? tr('allDay')
         : [
             if (e.start != null) formatTime(context, e.start!),
             if (e.end != null) formatTime(context, e.end!),
           ].join(' – ');
+    final muted = scheme.onSurfaceVariant;
     return Opacity(
       opacity: past ? .55 : 1,
-      child: PressScale(
-        child: Material(
-          color: Color.alphaBlend(
-            accent.withValues(alpha: dark ? .14 : .07),
-            scheme.surface,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.margin,
+            Space.sm,
+            Space.margin,
+            Space.sm,
           ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.lg),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(Space.md),
-              child: IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      width: 4,
-                      decoration: BoxDecoration(
-                        color: accent,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(width: Space.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            time,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: Space.xxs),
-                          Text(
-                            e.title.isEmpty ? tr('noSubject') : e.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          if (e.location.trim().isNotEmpty)
-                            _Meta(
-                              icon: Icons.place_outlined,
-                              text: e.location.trim(),
-                            ),
-                          if (e.description.trim().isNotEmpty) ...[
-                            const SizedBox(height: Space.xs),
-                            Text(
-                              e.description.trim(),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ],
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  width: 3,
+                  decoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-              ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        e.title.isEmpty ? tr('noSubject') : e.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: Space.xxs),
+                      Text(
+                        time,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: muted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      if (e.location.trim().isNotEmpty)
+                        Text(
+                          e.location.trim(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: muted,
+                          ),
+                        ),
+                      if (e.description.trim().isNotEmpty) ...[
+                        const SizedBox(height: Space.xs),
+                        Text(
+                          e.description.trim(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: muted,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Meta extends StatelessWidget {
-  const _Meta({required this.icon, required this.text});
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return Padding(
-      padding: const EdgeInsets.only(top: Space.xs),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: muted),
-          const SizedBox(width: Space.xs + 2),
-          Expanded(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-            ),
-          ),
-        ],
       ),
     );
   }

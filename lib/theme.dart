@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,155 +11,105 @@ abstract final class Space {
   static const double lg = 16;
   static const double xl = 24;
   static const double xxl = 32;
+
+  /// Left margin of text columns; the unread marker hangs inside it.
+  static const double margin = 24;
 }
 
-/// Corner radii. Mail uses soft rounded squares: monograms and tiles are
-/// squircle-like, sheets and the dock are generously rounded.
+/// One radius family for buttons, inputs, sheets and dialogs. Lists are flat.
 abstract final class Radii {
-  static const double sm = 8;
-  static const double md = 12;
-  static const double lg = 16;
-  static const double xl = 28;
-
-  /// Sender monograms (rounded square, not a circle).
-  static const double avatar = 14;
-
-  /// Pills: search field, chips, buttons, dock items.
-  static const double pill = 999;
+  static const double base = 10;
 }
 
 /// Durations for implicit animations.
 abstract final class Motion {
   static const Duration fast = Duration(milliseconds: 150);
-  static const Duration medium = Duration(milliseconds: 250);
-  static const Duration slow = Duration(milliseconds: 400);
-  static const Curve emphasized = Curves.easeOutCubic;
+  static const Duration medium = Duration(milliseconds: 220);
+  static const Curve standard = Curves.easeOutCubic;
 }
 
-/// noTV Mail palette: calm and editorial, light-first with an ink-blue accent.
-/// Cool paper whites in light mode, deep "night ink" navy in dark mode.
+/// noTV Mail palette: neutral paper, charcoal ink as the accent, a little
+/// postal red for what needs attention. Flat colours only.
 abstract final class MailPalette {
-  // Ink-blue accent.
-  static const Color ink = Color(0xFF2547C9);
-  static const Color inkSoft = Color(0xFFDFE6FF);
-  static const Color inkDeep = Color(0xFF0C1D66);
-  static const Color inkNight = Color(0xFF9DB2FF);
+  static const Color paper = Color(0xFFFFFFFF);
+  static const Color paperDark = Color(0xFF1C1C1E);
 
-  // Light surfaces.
-  static const Color paper = Color(0xFFF6F7FB);
-  static const Color sheet = Color(0xFFFFFFFF);
-  static const Color hairline = Color(0xFFE2E6EE);
-  static const Color text = Color(0xFF141B2D);
-  static const Color textMuted = Color(0xFF5A6377);
+  /// Quiet surface: selected rows, inline notices, panes.
+  static const Color pane = Color(0xFFF4F4F5);
+  static const Color paneDark = Color(0xFF2C2C2E);
 
-  // Dark surfaces.
-  static const Color night = Color(0xFF0B1020);
-  static const Color nightSheet = Color(0xFF121829);
-  static const Color nightHairline = Color(0xFF252D44);
-  static const Color nightText = Color(0xFFE5E9F4);
-  static const Color nightTextMuted = Color(0xFF9AA3B8);
+  /// Text and the accent: primary buttons, selection.
+  static const Color charcoal = Color(0xFF1F2023);
+  static const Color charcoalDark = Color(0xFFECECEE);
 
-  /// Monogram colours (background, foreground) for light mode.
-  static const List<(Color, Color)> avatarsLight = [
-    (Color(0xFFDCE5FF), Color(0xFF1E3A9E)),
-    (Color(0xFFD3F0EC), Color(0xFF0F5E57)),
-    (Color(0xFFDDF0D8), Color(0xFF2D6A27)),
-    (Color(0xFFF7EACB), Color(0xFF7A5300)),
-    (Color(0xFFFBE0D8), Color(0xFF9A3412)),
-    (Color(0xFFF8DCE6), Color(0xFF9D1E4E)),
-    (Color(0xFFE8E0FA), Color(0xFF5B33B5)),
-    (Color(0xFFD6EEF8), Color(0xFF0B5A7A)),
-  ];
+  /// Secondary text and icons.
+  static const Color graphite = Color(0xFF626469);
+  static const Color graphiteDark = Color(0xFFA1A1A6);
 
-  /// Monogram colours (background, foreground) for dark mode.
-  static const List<(Color, Color)> avatarsDark = [
-    (Color(0xFF23315E), Color(0xFFB9C8FF)),
-    (Color(0xFF183F3C), Color(0xFF9BE2D8)),
-    (Color(0xFF22402A), Color(0xFFAEDCA5)),
-    (Color(0xFF45391A), Color(0xFFF2D38A)),
-    (Color(0xFF4A2B22), Color(0xFFF7B9A2)),
-    (Color(0xFF4A2234), Color(0xFFF5B3CA)),
-    (Color(0xFF34285A), Color(0xFFD2C2FF)),
-    (Color(0xFF173A4A), Color(0xFFA6DDF2)),
-  ];
+  /// Unread marker, destructive actions, errors.
+  static const Color postalRed = Color(0xFFC8232B);
+  static const Color postalRedDark = Color(0xFFFF6B63);
+
+  /// Blue of the air-mail stripe on the compose sheet (nowhere else).
+  static const Color airmailBlue = Color(0xFF1A4C9E);
+  static const Color airmailBlueDark = Color(0xFF6E9BEA);
+
+  static const Color rule = Color(0xFFE4E4E7);
+  static const Color ruleDark = Color(0xFF3A3A3C);
 }
 
-/// Extra semantic colours not covered by [ColorScheme].
+/// Semantic colours not covered by [ColorScheme].
 @immutable
 class MailColors extends ThemeExtension<MailColors> {
   const MailColors({
-    required this.archive,
-    required this.onArchive,
-    required this.star,
+    required this.unread,
+    required this.stripeRed,
+    required this.stripeBlue,
     required this.skeleton,
-    required this.skeletonHighlight,
-    required this.dock,
-    required this.avatars,
   });
 
-  final Color archive;
-  final Color onArchive;
-  final Color star;
+  /// The small unread marker in the list margin.
+  final Color unread;
+
+  /// The air-mail stripe on the compose sheet.
+  final Color stripeRed, stripeBlue;
+
+  /// Static placeholder lines while content loads.
   final Color skeleton;
-
-  /// Moving highlight of the loading shimmer.
-  final Color skeletonHighlight;
-
-  /// Background of the floating navigation dock.
-  final Color dock;
-
-  /// Monogram palette, picked by a stable hash of the sender.
-  final List<(Color, Color)> avatars;
 
   static MailColors of(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
     return theme.extension<MailColors>() ??
         MailColors(
-          archive: theme.colorScheme.tertiaryContainer,
-          onArchive: theme.colorScheme.onTertiaryContainer,
-          star: const Color(0xFFE0A000),
-          skeleton: theme.colorScheme.surfaceContainerHighest,
-          skeletonHighlight: theme.colorScheme.surfaceContainerLow,
-          dock: theme.colorScheme.surfaceContainerHigh,
-          avatars: dark ? MailPalette.avatarsDark : MailPalette.avatarsLight,
+          unread: theme.colorScheme.error,
+          stripeRed: theme.colorScheme.error,
+          stripeBlue: MailPalette.airmailBlue,
+          skeleton: theme.colorScheme.surfaceContainerHigh,
         );
   }
 
   @override
   MailColors copyWith({
-    Color? archive,
-    Color? onArchive,
-    Color? star,
+    Color? unread,
+    Color? stripeRed,
+    Color? stripeBlue,
     Color? skeleton,
-    Color? skeletonHighlight,
-    Color? dock,
-    List<(Color, Color)>? avatars,
   }) => MailColors(
-    archive: archive ?? this.archive,
-    onArchive: onArchive ?? this.onArchive,
-    star: star ?? this.star,
+    unread: unread ?? this.unread,
+    stripeRed: stripeRed ?? this.stripeRed,
+    stripeBlue: stripeBlue ?? this.stripeBlue,
     skeleton: skeleton ?? this.skeleton,
-    skeletonHighlight: skeletonHighlight ?? this.skeletonHighlight,
-    dock: dock ?? this.dock,
-    avatars: avatars ?? this.avatars,
   );
 
   @override
   MailColors lerp(ThemeExtension<MailColors>? other, double t) {
     if (other is! MailColors) return this;
+    Color l(Color a, Color b) => Color.lerp(a, b, t)!;
     return MailColors(
-      archive: Color.lerp(archive, other.archive, t)!,
-      onArchive: Color.lerp(onArchive, other.onArchive, t)!,
-      star: Color.lerp(star, other.star, t)!,
-      skeleton: Color.lerp(skeleton, other.skeleton, t)!,
-      skeletonHighlight: Color.lerp(
-        skeletonHighlight,
-        other.skeletonHighlight,
-        t,
-      )!,
-      dock: Color.lerp(dock, other.dock, t)!,
-      avatars: t < .5 ? avatars : other.avatars,
+      unread: l(unread, other.unread),
+      stripeRed: l(stripeRed, other.stripeRed),
+      stripeBlue: l(stripeBlue, other.stripeBlue),
+      skeleton: l(skeleton, other.skeleton),
     );
   }
 }
@@ -182,112 +133,87 @@ class NoemtTheme {
         );
   }
 
+  /// The whole scheme is set by hand; nothing comes from a seed.
   static ColorScheme scheme(Brightness b) {
     final dark = b == Brightness.dark;
-    return ColorScheme.fromSeed(
-      seedColor: MailPalette.ink,
+    final ground = dark ? MailPalette.paperDark : MailPalette.paper;
+    final ink = dark ? MailPalette.charcoalDark : MailPalette.charcoal;
+    final muted = dark ? MailPalette.graphiteDark : MailPalette.graphite;
+    final pane = dark ? MailPalette.paneDark : MailPalette.pane;
+    final red = dark ? MailPalette.postalRedDark : MailPalette.postalRed;
+    final rule = dark ? MailPalette.ruleDark : MailPalette.rule;
+    return ColorScheme(
       brightness: b,
-    ).copyWith(
-      primary: dark ? MailPalette.inkNight : MailPalette.ink,
-      onPrimary: dark ? const Color(0xFF0B1A5C) : Colors.white,
-      primaryContainer: dark ? const Color(0xFF22337A) : MailPalette.inkSoft,
-      onPrimaryContainer: dark ? const Color(0xFFDDE4FF) : MailPalette.inkDeep,
-      secondary: dark ? const Color(0xFFB4BEDA) : const Color(0xFF4A5675),
-      secondaryContainer: dark
-          ? const Color(0xFF1F2A4A)
-          : const Color(0xFFE6EBF7),
-      onSecondaryContainer: dark
-          ? const Color(0xFFD5DDF7)
-          : const Color(0xFF1B2A55),
-      tertiary: dark ? const Color(0xFF7FD6CB) : const Color(0xFF0F766E),
-      tertiaryContainer: dark
-          ? const Color(0xFF16423E)
-          : const Color(0xFFD3F0EC),
-      onTertiaryContainer: dark
-          ? const Color(0xFFB8EEE6)
-          : const Color(0xFF0A4A44),
-      surface: dark ? MailPalette.nightSheet : MailPalette.sheet,
-      onSurface: dark ? MailPalette.nightText : MailPalette.text,
-      onSurfaceVariant: dark
-          ? MailPalette.nightTextMuted
-          : MailPalette.textMuted,
-      outline: dark ? const Color(0xFF4A5470) : const Color(0xFFB7BECC),
-      outlineVariant: dark ? MailPalette.nightHairline : MailPalette.hairline,
-      surfaceContainerLowest: dark ? MailPalette.night : Colors.white,
+      primary: ink,
+      onPrimary: ground,
+      primaryContainer: pane,
+      onPrimaryContainer: ink,
+      secondary: muted,
+      onSecondary: ground,
+      secondaryContainer: pane,
+      onSecondaryContainer: ink,
+      tertiary: muted,
+      onTertiary: ground,
+      tertiaryContainer: pane,
+      onTertiaryContainer: ink,
+      error: red,
+      onError: ground,
+      errorContainer: pane,
+      onErrorContainer: ink,
+      surface: ground,
+      onSurface: ink,
+      onSurfaceVariant: muted,
+      surfaceContainerLowest: ground,
       surfaceContainerLow: dark
-          ? const Color(0xFF151C2F)
-          : const Color(0xFFF1F3F8),
-      surfaceContainer: dark
-          ? const Color(0xFF1A2136)
-          : const Color(0xFFECEFF5),
+          ? const Color(0xFF242426)
+          : const Color(0xFFF9F9FA),
+      surfaceContainer: pane,
       surfaceContainerHigh: dark
-          ? const Color(0xFF20283F)
-          : const Color(0xFFE5E9F1),
+          ? const Color(0xFF363638)
+          : const Color(0xFFEDEDEF),
       surfaceContainerHighest: dark
-          ? const Color(0xFF283149)
-          : const Color(0xFFDDE2EC),
-      inverseSurface: dark ? MailPalette.nightText : const Color(0xFF1C2438),
-      onInverseSurface: dark ? MailPalette.text : const Color(0xFFEEF1F8),
-      inversePrimary: dark ? MailPalette.ink : const Color(0xFFAFC0FF),
-      shadow: dark ? Colors.black : const Color(0xFF1C2A55),
+          ? const Color(0xFF414143)
+          : const Color(0xFFE4E4E7),
+      outline: muted,
+      outlineVariant: rule,
+      inverseSurface: ink,
+      onInverseSurface: ground,
+      inversePrimary: ground,
+      shadow: Colors.black,
+      scrim: Colors.black,
       surfaceTint: Colors.transparent,
     );
   }
 
-  /// Editorial type scale: tight, heavy headlines and roomy body text.
-  static TextTheme _text(ColorScheme scheme, Brightness b) {
-    final typography = Typography.material2021();
-    final base = (b == Brightness.dark ? typography.white : typography.black)
-        .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
-    return base.copyWith(
-      displaySmall: base.displaySmall?.copyWith(
-        fontSize: 34,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -1.1,
-        height: 1.1,
-      ),
-      headlineMedium: base.headlineMedium?.copyWith(
-        fontSize: 28,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -.8,
-        height: 1.15,
-      ),
-      headlineSmall: base.headlineSmall?.copyWith(
-        fontSize: 23,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -.5,
-        height: 1.25,
-      ),
-      titleLarge: base.titleLarge?.copyWith(
-        fontSize: 20,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -.3,
-      ),
-      titleMedium: base.titleMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-        letterSpacing: -.1,
-      ),
-      titleSmall: base.titleSmall?.copyWith(
-        fontSize: 15,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -.05,
-      ),
-      bodyLarge: base.bodyLarge?.copyWith(height: 1.5, letterSpacing: .1),
-      bodyMedium: base.bodyMedium?.copyWith(height: 1.4, letterSpacing: .1),
-      bodySmall: base.bodySmall?.copyWith(height: 1.4, letterSpacing: .15),
-      labelLarge: base.labelLarge?.copyWith(
-        fontWeight: FontWeight.w600,
-        letterSpacing: .1,
-      ),
-      labelMedium: base.labelMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-        letterSpacing: .2,
-      ),
-      // Eyebrow captions (section headers, day groups) are set in caps.
-      labelSmall: base.labelSmall?.copyWith(
-        fontSize: 11.5,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.1,
+  /// One system family (Roboto on Android, SF on iOS, from the platform's
+  /// typography); a modest scale (12/14/16/20/28) at 400/500/600.
+  static TextTheme _text(ColorScheme scheme) {
+    final typography = Typography.material2021(platform: defaultTargetPlatform);
+    final base = scheme.brightness == Brightness.dark
+        ? typography.white
+        : typography.black;
+    TextStyle s(double size, FontWeight weight, {double height = 1.35}) =>
+        TextStyle(
+          fontSize: size,
+          fontWeight: weight,
+          height: height,
+          letterSpacing: 0,
+          color: scheme.onSurface,
+        );
+    return base.merge(
+      TextTheme(
+        displaySmall: s(28, FontWeight.w600, height: 1.2),
+        headlineMedium: s(28, FontWeight.w600, height: 1.2),
+        headlineSmall: s(20, FontWeight.w600, height: 1.3),
+        titleLarge: s(20, FontWeight.w600, height: 1.3),
+        titleMedium: s(16, FontWeight.w600),
+        titleSmall: s(15, FontWeight.w500),
+        bodyLarge: s(16, FontWeight.w400, height: 1.5),
+        bodyMedium: s(14, FontWeight.w400, height: 1.45),
+        bodySmall: s(12, FontWeight.w400, height: 1.4),
+        labelLarge: s(15, FontWeight.w500, height: 1.2),
+        labelMedium: s(13, FontWeight.w500, height: 1.2),
+        labelSmall: s(12, FontWeight.w500, height: 1.2),
       ),
     );
   }
@@ -295,22 +221,20 @@ class NoemtTheme {
   static ThemeData _build(Brightness b) {
     final dark = b == Brightness.dark;
     final scheme = NoemtTheme.scheme(b);
-    final bg = dark ? MailPalette.night : MailPalette.paper;
-    final panel = scheme.surface;
+    final text = _text(scheme);
+    final bg = scheme.surface;
     final line = scheme.outlineVariant;
-    final textTheme = _text(scheme, b);
+    final pane = scheme.surfaceContainer;
+    const square = RoundedRectangleBorder();
     final rounded = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(Radii.md),
-    );
-    final pill = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(Radii.pill),
+      borderRadius: BorderRadius.circular(Radii.base),
     );
     final inputBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(Radii.md + 2),
-      borderSide: BorderSide.none,
+      borderRadius: BorderRadius.circular(Radii.base),
+      borderSide: BorderSide(color: line),
     );
     const buttonPadding = EdgeInsets.symmetric(
-      horizontal: Space.xl,
+      horizontal: Space.lg + 2,
       vertical: Space.md,
     );
     const minButton = Size(64, 48);
@@ -321,20 +245,19 @@ class NoemtTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: bg,
       canvasColor: bg,
-      textTheme: textTheme,
+      textTheme: text,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       dividerColor: line,
+      highlightColor: scheme.onSurface.withValues(alpha: .05),
+      splashColor: scheme.onSurface.withValues(alpha: .07),
       extensions: [
         MailColors(
-          archive: dark ? const Color(0xFF1C6B5F) : const Color(0xFF0F766E),
-          onArchive: Colors.white,
-          star: dark ? const Color(0xFFFFC94D) : const Color(0xFFD08A00),
-          skeleton: dark ? const Color(0xFF1C2338) : const Color(0xFFE7EAF1),
-          skeletonHighlight: dark
-              ? const Color(0xFF2A3350)
-              : const Color(0xFFF6F7FB),
-          dock: dark ? const Color(0xFF182035) : Colors.white,
-          avatars: dark ? MailPalette.avatarsDark : MailPalette.avatarsLight,
+          unread: scheme.error,
+          stripeRed: scheme.error,
+          stripeBlue: dark
+              ? MailPalette.airmailBlueDark
+              : MailPalette.airmailBlue,
+          skeleton: dark ? const Color(0xFF2E2E30) : const Color(0xFFEDEDEF),
         ),
       ],
       pageTransitionsTheme: const PageTransitionsTheme(
@@ -349,36 +272,35 @@ class NoemtTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: textTheme.titleLarge,
+        titleTextStyle: text.titleMedium,
         systemOverlayStyle: overlayStyle(b),
       ),
       cardTheme: CardThemeData(
-        color: panel,
+        color: bg,
         elevation: 0,
         margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.lg + 4),
-          side: dark ? BorderSide(color: line) : BorderSide.none,
-        ),
+        shape: square,
       ),
       listTileTheme: ListTileThemeData(
-        shape: rounded,
-        contentPadding: const EdgeInsets.symmetric(horizontal: Space.lg),
-        selectedColor: scheme.onPrimaryContainer,
-        selectedTileColor: scheme.primaryContainer.withValues(
-          alpha: dark ? .7 : 1,
-        ),
+        shape: square,
+        contentPadding: const EdgeInsets.symmetric(horizontal: Space.margin),
+        horizontalTitleGap: Space.lg,
+        minVerticalPadding: Space.md,
+        selectedColor: scheme.onSurface,
+        selectedTileColor: pane,
         iconColor: scheme.onSurfaceVariant,
+        titleTextStyle: text.bodyLarge,
+        subtitleTextStyle: text.bodyMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
       ),
       dividerTheme: DividerThemeData(color: line, space: 1, thickness: 1),
       inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: scheme.surfaceContainerLow,
+        filled: false,
         border: inputBorder,
         enabledBorder: inputBorder,
         focusedBorder: inputBorder.copyWith(
-          borderSide: BorderSide(color: scheme.primary, width: 1.5),
+          borderSide: BorderSide(color: scheme.onSurface, width: 1.5),
         ),
         errorBorder: inputBorder.copyWith(
           borderSide: BorderSide(color: scheme.error),
@@ -387,145 +309,152 @@ class NoemtTheme {
           borderSide: BorderSide(color: scheme.error, width: 1.5),
         ),
         disabledBorder: inputBorder,
-        floatingLabelStyle: TextStyle(color: scheme.primary),
+        labelStyle: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+        floatingLabelStyle: text.bodyMedium?.copyWith(color: scheme.onSurface),
+        hintStyle: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
         prefixIconColor: scheme.onSurfaceVariant,
+        suffixIconColor: scheme.onSurfaceVariant,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: Space.lg,
-          vertical: Space.lg + 2,
+          vertical: Space.lg,
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: minButton,
           padding: buttonPadding,
-          shape: pill,
-          textStyle: textTheme.labelLarge,
+          shape: rounded,
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
+          disabledBackgroundColor: scheme.onSurface.withValues(alpha: .1),
+          disabledForegroundColor: scheme.onSurface.withValues(alpha: .4),
+          textStyle: text.labelLarge,
+          elevation: 0,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: minButton,
           padding: buttonPadding,
-          shape: pill,
+          shape: rounded,
+          foregroundColor: scheme.onSurface,
           side: BorderSide(color: line),
-          textStyle: textTheme.labelLarge,
+          textStyle: text.labelLarge,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           minimumSize: const Size(48, 48),
-          shape: pill,
-          textStyle: textTheme.labelLarge,
+          padding: const EdgeInsets.symmetric(horizontal: Space.md),
+          shape: rounded,
+          foregroundColor: scheme.onSurface,
+          textStyle: text.labelLarge,
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-      ),
-      floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: scheme.primary,
-        foregroundColor: scheme.onPrimary,
-        elevation: 3,
-        highlightElevation: 6,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.lg + 2),
+        style: IconButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: scheme.onSurface,
         ),
       ),
+      iconTheme: IconThemeData(color: scheme.onSurface, size: 22),
       chipTheme: ChipThemeData(
-        shape: pill,
+        shape: rounded,
         side: BorderSide(color: line),
-        backgroundColor: panel,
-        selectedColor: scheme.primaryContainer,
-        checkmarkColor: scheme.onPrimaryContainer,
-        labelStyle: textTheme.labelLarge,
+        backgroundColor: bg,
+        deleteIconColor: scheme.onSurfaceVariant,
+        labelStyle: text.labelMedium?.copyWith(color: scheme.onSurface),
         padding: const EdgeInsets.symmetric(horizontal: Space.xs),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? scheme.onPrimary : null,
+          (s) => s.contains(WidgetState.selected)
+              ? scheme.onPrimary
+              : scheme.onSurfaceVariant,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? scheme.primary : null,
+          (s) => s.contains(WidgetState.selected) ? scheme.primary : pane,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? scheme.primary : line,
         ),
       ),
-      navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: bg,
-        indicatorColor: scheme.primaryContainer,
-        indicatorShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.md),
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
         ),
-        selectedIconTheme: IconThemeData(color: scheme.onPrimaryContainer),
-        unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
-        selectedLabelTextStyle: textTheme.labelMedium?.copyWith(
-          color: scheme.onSurface,
-        ),
-        unselectedLabelTextStyle: textTheme.labelMedium?.copyWith(
-          color: scheme.onSurfaceVariant,
-        ),
-        labelType: NavigationRailLabelType.all,
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: panel,
+        backgroundColor: bg,
         surfaceTintColor: Colors.transparent,
+        modalBarrierColor: Colors.black.withValues(alpha: dark ? .5 : .3),
+        elevation: 0,
         showDragHandle: true,
-        dragHandleColor: scheme.outline,
+        dragHandleColor: line,
         dragHandleSize: const Size(36, 4),
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.base)),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: panel,
+        backgroundColor: bg,
         surfaceTintColor: Colors.transparent,
+        elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.xl),
+          borderRadius: BorderRadius.circular(Radii.base),
+          side: dark ? BorderSide(color: line) : BorderSide.none,
         ),
-        titleTextStyle: textTheme.titleLarge,
+        titleTextStyle: text.titleLarge,
+        contentTextStyle: text.bodyMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
+        behavior: SnackBarBehavior.fixed,
         backgroundColor: scheme.inverseSurface,
-        contentTextStyle: textTheme.bodyMedium?.copyWith(
+        contentTextStyle: text.bodyMedium?.copyWith(
           color: scheme.onInverseSurface,
         ),
-        actionTextColor: scheme.inversePrimary,
-        elevation: dark ? 0 : 3,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.lg),
-        ),
+        actionTextColor: scheme.onInverseSurface,
+        elevation: 0,
+        shape: square,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: scheme.primary,
         linearTrackColor: Colors.transparent,
+        circularTrackColor: Colors.transparent,
       ),
       tooltipTheme: TooltipThemeData(
         waitDuration: const Duration(milliseconds: 400),
         decoration: BoxDecoration(
           color: scheme.inverseSurface,
-          borderRadius: BorderRadius.circular(Radii.sm),
+          borderRadius: BorderRadius.circular(Radii.base - 4),
         ),
-        textStyle: textTheme.bodySmall?.copyWith(
-          color: scheme.onInverseSurface,
-        ),
+        textStyle: text.bodySmall?.copyWith(color: scheme.onInverseSurface),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: panel,
+        color: bg,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.lg),
+          borderRadius: BorderRadius.circular(Radii.base),
+          side: BorderSide(color: line),
         ),
       ),
       datePickerTheme: DatePickerThemeData(
-        backgroundColor: panel,
+        backgroundColor: bg,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.xl),
-        ),
+        elevation: 0,
+        shape: rounded,
+        headerBackgroundColor: bg,
+        headerForegroundColor: scheme.onSurface,
+        dividerColor: line,
       ),
       timePickerTheme: TimePickerThemeData(
-        backgroundColor: panel,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.xl),
-        ),
+        backgroundColor: bg,
+        elevation: 0,
+        shape: rounded,
       ),
     );
   }
