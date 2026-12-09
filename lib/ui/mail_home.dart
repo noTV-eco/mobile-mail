@@ -18,6 +18,7 @@ import 'calendar_view.dart';
 import 'common.dart';
 import 'html_body.dart';
 import 'compose_screen.dart';
+import 'dock.dart';
 import 'event_screen.dart';
 import 'message_tile.dart';
 
@@ -59,6 +60,9 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
 
   /// Set after the first successful load; hides the offline banner.
   bool _online = false;
+
+  /// Rows that already played their entrance animation.
+  final Set<String> _shown = {};
 
   /// Swipe actions waiting for their undo window to pass, by message key.
   final Map<String, Future<void> Function()> _pending = {};
@@ -255,19 +259,23 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => Scaffold(
-          appBar: AppBar(),
-          body: SafeArea(top: false, child: _reader(m)),
+        builder: (c) => Scaffold(
+          backgroundColor: Theme.of(c).colorScheme.surface,
+          body: SafeArea(
+            bottom: false,
+            child: _reader(m, onBack: () => Navigator.maybePop(c)),
+          ),
         ),
       ),
     );
     if (mounted) _refresh();
   }
 
-  Widget _reader(MailMessage m) => MailReader(
+  Widget _reader(MailMessage m, {VoidCallback? onBack}) => MailReader(
     key: ValueKey(m.key),
     api: widget.api,
     message: m,
+    onBack: onBack,
     archiveBox: m.box == _archiveFolder?.path ? null : _archiveFolder?.path,
     onError: _failed,
     onMailto: (address) => _compose(address: address),
@@ -425,15 +433,16 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
 
   Widget _folderList({required VoidCallback? onPicked, bool header = true}) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return ListView(
       padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.lg),
       children: [
-        if (header)
+        if (header && _accounts.length <= 1)
           SectionHeader(
             tr('folders'),
             padding: const EdgeInsets.fromLTRB(
               Space.md,
-              Space.sm,
+              Space.md,
               Space.md,
               Space.sm,
             ),
@@ -449,18 +458,37 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
             ),
           ),
           for (final a in _accounts)
-            ListTile(
-              leading: SenderAvatar(label: a, radius: 16),
-              title: Text(a, maxLines: 1, overflow: TextOverflow.ellipsis),
-              trailing: a == _account
-                  ? Icon(Icons.check, color: theme.colorScheme.primary)
-                  : null,
-              onTap: () {
-                onPicked?.call();
-                if (a != _account) _selectFolder(account: a, box: 'INBOX');
-              },
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 1),
+              child: ListTile(
+                leading: SenderAvatar(label: a, radius: 16),
+                title: Text(a, maxLines: 1, overflow: TextOverflow.ellipsis),
+                selected: a == _account,
+                trailing: a == _account
+                    ? Icon(Icons.check_rounded, color: scheme.primary)
+                    : null,
+                onTap: () {
+                  onPicked?.call();
+                  if (a != _account) _selectFolder(account: a, box: 'INBOX');
+                },
+              ),
             ),
-          const Divider(height: Space.lg),
+          const Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: Space.md,
+              vertical: Space.sm,
+            ),
+            child: Divider(),
+          ),
+          SectionHeader(
+            tr('folders'),
+            padding: const EdgeInsets.fromLTRB(
+              Space.md,
+              Space.xs,
+              Space.md,
+              Space.xs,
+            ),
+          ),
         ],
         if (_boxes.isEmpty && _loading)
           const Padding(
@@ -472,10 +500,14 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
             padding: const EdgeInsets.symmetric(vertical: 1),
             child: ListTile(
               leading: Icon(folderIcon(f)),
+              visualDensity: const VisualDensity(vertical: -1),
               title: Text(
                 folderLabel(f),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: f.path == _box
+                    ? const TextStyle(fontWeight: FontWeight.w700)
+                    : null,
               ),
               selected: f.path == _box,
               onTap: () {
@@ -489,6 +521,7 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
   }
 
   Future<void> _folders() async {
+    HapticFeedback.selectionClick();
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -497,59 +530,143 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(c).height * .75,
         ),
-        child: _folderList(onPicked: () => Navigator.pop(c)),
+        child: _folderList(onPicked: () => Navigator.pop(c), header: false),
       ),
     );
   }
 
-  Widget _searchField() => Padding(
-    padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.sm),
-    child: TextField(
-      controller: _search,
-      focusNode: _searchFocus,
-      textInputAction: TextInputAction.search,
-      onTapOutside: (_) => _searchFocus.unfocus(),
-      decoration: InputDecoration(
-        hintText: tr('searchHint', {'folder': folderLabel(_folder)}),
-        prefixIcon: const Icon(Icons.search),
-        isDense: true,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Radii.xl),
-          borderSide: BorderSide.none,
+  Widget _searchField() {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final pill = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(Radii.pill),
+      borderSide: BorderSide(color: scheme.outlineVariant),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Space.lg,
+        Space.xs,
+        Space.lg,
+        Space.sm,
+      ),
+      child: TextField(
+        controller: _search,
+        focusNode: _searchFocus,
+        textInputAction: TextInputAction.search,
+        onTapOutside: (_) => _searchFocus.unfocus(),
+        decoration: InputDecoration(
+          hintText: tr('searchHint', {'folder': folderLabel(_folder)}),
+          prefixIcon: const Icon(Icons.search_rounded),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: Space.lg,
+            vertical: Space.md + 2,
+          ),
+          border: pill,
+          enabledBorder: pill,
+          focusedBorder: pill.copyWith(
+            borderSide: BorderSide(color: scheme.primary, width: 1.5),
+          ),
+          fillColor: dark ? scheme.surfaceContainer : scheme.surface,
+          suffixIcon: ValueListenableBuilder(
+            valueListenable: _search,
+            builder: (context, value, _) => value.text.isEmpty
+                ? const SizedBox.shrink()
+                : IconButton(
+                    tooltip: tr('closeSearch'),
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () {
+                      _search.clear();
+                      _searchFocus.unfocus();
+                      _refresh();
+                    },
+                  ),
+          ),
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Radii.xl),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Radii.xl),
-          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
-        ),
-        fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-        suffixIcon: ValueListenableBuilder(
-          valueListenable: _search,
-          builder: (context, value, _) => value.text.isEmpty
-              ? const SizedBox.shrink()
-              : IconButton(
-                  tooltip: tr('closeSearch'),
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    _search.clear();
-                    _searchFocus.unfocus();
-                    _refresh();
-                  },
-                ),
+        onSubmitted: (_) => _refresh(),
+      ),
+    );
+  }
+
+  /// "All" / "Unread" filter pills under the search field.
+  Widget _filters() {
+    final theme = Theme.of(context);
+    final count = _total == 1
+        ? tr('messageCountOne')
+        : tr('messageCount', {'count': _total});
+    Widget chip(
+      String label,
+      bool selected,
+      VoidCallback onTap, {
+      String? tip,
+    }) => ChoiceChip(
+      label: Text(label),
+      tooltip: tip,
+      selected: selected,
+      showCheckmark: false,
+      onSelected: (_) {
+        if (selected) return;
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+    );
+    void setUnread(bool v) {
+      setState(() => _unread = v);
+      _refresh();
+    }
+
+    final countText = AnimatedOpacity(
+      duration: Motion.fast,
+      opacity: _messages.isEmpty ? 0 : 1,
+      child: Text(
+        count,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.end,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
-      onSubmitted: (_) => _refresh(),
-    ),
-  );
+    );
+    final chips = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        chip(tr('filterAll'), !_unread, () => setUnread(false)),
+        const SizedBox(width: Space.sm),
+        chip(
+          tr('unread'),
+          _unread,
+          () => setUnread(true),
+          tip: tr('filterUnread'),
+        ),
+      ],
+    );
+    // The count joins the chips only where it fits next to them.
+    final roomy =
+        MediaQuery.sizeOf(context).width >= 340 &&
+        MediaQuery.textScalerOf(context).scale(10) <= 13;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg + Space.xs, 0),
+      child: roomy
+          ? Row(
+              children: [
+                chips,
+                const SizedBox(width: Space.md),
+                Expanded(child: countText),
+              ],
+            )
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: chips,
+            ),
+    );
+  }
 
   Widget _emptyOrError() {
     if (_error != null) {
       return StatusView(
         key: const ValueKey('error'),
-        icon: Icons.cloud_off,
+        icon: Icons.cloud_off_outlined,
         tone: StatusTone.error,
         title: tr('errLoadMessages'),
         message: _error!,
@@ -561,11 +678,12 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
     if (_query.isNotEmpty) {
       return StatusView(
         key: const ValueKey('search-empty'),
-        icon: Icons.search_off,
+        icon: Icons.search_off_rounded,
+        title: tr('searchEmptyTitle'),
         message: tr('searchEmpty', {'query': _query}),
         scrollable: true,
         actionLabel: tr('closeSearch'),
-        actionIcon: Icons.close,
+        actionIcon: Icons.close_rounded,
         onAction: () {
           _search.clear();
           _refresh();
@@ -590,6 +708,7 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
     return StatusView(
       key: const ValueKey('empty'),
       icon: folderIcon(_folder),
+      title: tr('emptyFolderTitle'),
       message: tr('emptyFolder', {'folder': folderLabel(_folder)}),
       scrollable: true,
       actionLabel: tr('refresh'),
@@ -597,12 +716,135 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
     );
   }
 
-  Widget _list(bool wide) {
+  /// Room below scrolling content: clears the floating dock on phones.
+  double _bottomInset(bool wide) {
+    final system = MediaQuery.paddingOf(context).bottom;
+    return wide
+        ? system + Space.xl
+        : 68 + math.max(system, Space.md) + Space.lg;
+  }
+
+  String _groupLabel(DayDistance d) => switch (d) {
+    DayDistance.today => tr('today'),
+    DayDistance.yesterday => tr('yesterday'),
+    DayDistance.thisWeek => tr('groupThisWeek'),
+    DayDistance.thisYear => tr('groupThisYear'),
+    DayDistance.older => tr('groupOlder'),
+  };
+
+  /// Large editorial page title with an optional eyebrow, subtitle and actions.
+  Widget _pageHeader({
+    required String title,
+    String? eyebrow,
+    String? subtitle,
+    VoidCallback? onTitleTap,
+    String? titleTooltip,
+    List<Widget> actions = const [],
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    Widget titleRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.headlineMedium,
+          ),
+        ),
+        if (onTitleTap != null) ...[
+          const SizedBox(width: Space.xs),
+          Icon(Icons.expand_more_rounded, color: scheme.onSurfaceVariant),
+        ],
+      ],
+    );
+    if (onTitleTap != null) {
+      titleRow = Tooltip(
+        message: titleTooltip ?? '',
+        child: InkWell(
+          onTap: onTitleTap,
+          borderRadius: BorderRadius.circular(Radii.md),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: 1,
+              child: titleRow,
+            ),
+          ),
+        ),
+      );
+    }
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.5,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          Space.lg + Space.xs,
+          Space.sm,
+          Space.sm,
+          Space.sm,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (eyebrow != null) ...[
+                    Eyebrow(eyebrow, color: scheme.primary),
+                    const SizedBox(height: Space.xxs),
+                  ],
+                  Semantics(header: true, child: titleRow),
+                  if (subtitle != null)
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            ...actions,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _mailHeader({required bool folderPane}) {
+    final searching = _query.isNotEmpty;
+    final mailbox = _accounts.length > 1 ? _account : null;
+    return _pageHeader(
+      eyebrow: mailbox,
+      title: searching
+          ? tr('searchResults', {'query': _query})
+          : folderLabel(_folder),
+      onTitleTap: folderPane ? null : _folders,
+      titleTooltip: tr('openFolders'),
+      actions: [
+        IconButton(
+          tooltip: tr('refresh'),
+          icon: const Icon(Icons.refresh_rounded),
+          onPressed: _loading ? null : _refresh,
+        ),
+      ],
+    );
+  }
+
+  Widget _list(bool wide, {bool folderPane = false}) {
     final trash = _folder.kind == FolderKind.trash;
     final archive = _archiveFolder;
     final canArchive =
         archive != null && archive.path != _box && !trash && _query.isEmpty;
     final firstLoad = _loading && _messages.isEmpty && _error == null;
+    final bottomPad = _bottomInset(wide);
     final Widget body;
     if (firstLoad) {
       body = const SkeletonList(key: ValueKey('skeleton'));
@@ -610,13 +852,25 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
       body = _emptyOrError();
     } else {
       final more = _messages.length < _total;
+      // Day groups (Today, Yesterday, ...) interleaved with the rows.
+      final now = DateTime.now();
+      final entries = <Object>[];
+      DayDistance? last;
+      for (final m in _messages) {
+        final g = m.date == null
+            ? DayDistance.older
+            : dayDistance(m.date!, now);
+        if (g != last) entries.add(g);
+        last = g;
+        entries.add(m);
+      }
       body = ListView.builder(
         key: const ValueKey('list'),
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 96),
-        itemCount: _messages.length + (more ? 1 : 0),
+        padding: EdgeInsets.only(bottom: bottomPad),
+        itemCount: entries.length + (more ? 1 : 0),
         itemBuilder: (_, i) {
-          if (i == _messages.length) {
+          if (i == entries.length) {
             // Infinite scroll: fetch the next page when the footer shows.
             if (!_loading && _error == null && !_exhausted) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -641,25 +895,46 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
               ),
             );
           }
-          final m = _messages[i];
-          return MessageTile(
-            key: ValueKey(m.key),
-            message: m,
-            selected: wide && _opened?.key == m.key,
-            startAction: canArchive
-                ? SwipeAction.archive
-                : SwipeAction.toggleRead,
-            endAction: trash ? SwipeAction.deleteForever : SwipeAction.trash,
-            onSwipe: (a) => _swipe(m, a),
-            onDismissed: (a) => _dismissed(m, a),
-            onTap: () => _open(m, wide),
+          final entry = entries[i];
+          if (entry is DayDistance) {
+            return SectionHeader(
+              _groupLabel(entry),
+              padding: EdgeInsets.fromLTRB(
+                Space.lg + Space.xs,
+                i == 0 ? Space.sm : Space.lg,
+                Space.lg,
+                Space.xs,
+              ),
+            );
+          }
+          final m = entry as MailMessage;
+          final fresh = _shown.add(m.key);
+          return Entrance(
+            key: ValueKey('in-${m.key}'),
+            index: i < 12 ? i : 0,
+            enabled: fresh,
+            child: MessageTile(
+              key: ValueKey(m.key),
+              message: m,
+              now: now,
+              selected: wide && _opened?.key == m.key,
+              startAction: canArchive
+                  ? SwipeAction.archive
+                  : SwipeAction.toggleRead,
+              endAction: trash ? SwipeAction.deleteForever : SwipeAction.trash,
+              onSwipe: (a) => _swipe(m, a),
+              onDismissed: (a) => _dismissed(m, a),
+              onTap: () => _open(m, wide),
+            ),
           );
         },
       );
     }
     return Column(
       children: [
+        _mailHeader(folderPane: folderPane),
         _searchField(),
+        if (_query.isEmpty) _filters(),
         SizedBox(
           height: 2,
           child: _loading && !firstLoad
@@ -716,7 +991,7 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
         key: const ValueKey('error'),
         onRefresh: _calendar,
         child: StatusView(
-          icon: Icons.cloud_off,
+          icon: Icons.cloud_off_outlined,
           tone: StatusTone.error,
           title: tr('errLoadCalendar'),
           message: _calendarError!,
@@ -735,7 +1010,7 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
           message: tr('calendarEmpty'),
           scrollable: true,
           actionLabel: tr('newEvent'),
-          actionIcon: Icons.add,
+          actionIcon: Icons.add_rounded,
           onAction: _editEvent,
         ),
       );
@@ -745,10 +1020,25 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
         events: _events,
         onOpen: _editEvent,
         onRefresh: _calendar,
+        bottomPadding: _bottomInset(
+          MediaQuery.sizeOf(context).width >= kSplitBreakpoint,
+        ),
       );
     }
+    final now = DateTime.now();
     return Column(
       children: [
+        _pageHeader(
+          eyebrow: tr('calendarTitle'),
+          title: MaterialLocalizations.of(context).formatMonthYear(now),
+          actions: [
+            IconButton(
+              tooltip: tr('refresh'),
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: _calendarLoading ? null : _calendar,
+            ),
+          ],
+        ),
         SizedBox(
           height: 2,
           child: _calendarLoading && _calendarLoaded
@@ -771,7 +1061,7 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
       message: tr('signOutConfirm'),
       confirmLabel: tr('signOut'),
       destructive: true,
-      icon: Icons.logout,
+      icon: Icons.logout_rounded,
     );
     if (!confirmed) return;
     HapticFeedback.mediumImpact();
@@ -785,104 +1075,116 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
     final scheme = theme.colorScheme;
     final email = widget.session.email ?? '';
     final name = (widget.session.displayName ?? '').trim();
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
-        child: ListView(
-          padding: const EdgeInsets.all(Space.lg),
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(Space.lg),
-                child: Row(
-                  children: [
-                    SenderAvatar(
-                      label: name.isEmpty ? email : name,
-                      radius: 28,
-                    ),
-                    const SizedBox(width: Space.lg),
-                    Expanded(
+    return Column(
+      children: [
+        _pageHeader(title: tr('accountTitle')),
+        Expanded(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  Space.lg,
+                  Space.sm,
+                  Space.lg,
+                  _bottomInset(
+                    MediaQuery.sizeOf(context).width >= kSplitBreakpoint,
+                  ),
+                ),
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(Space.xl),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            tr('signedInAs'),
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                          SenderAvatar(
+                            label: name.isEmpty ? email : name,
+                            seed: email,
+                            radius: 36,
                           ),
-                          const SizedBox(height: Space.xxs),
+                          const SizedBox(height: Space.lg),
+                          Eyebrow(tr('signedInAs')),
+                          const SizedBox(height: Space.xs),
                           if (name.isNotEmpty)
                             Text(
                               name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.titleLarge,
                             ),
                           Text(
                             email,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
                             style: name.isEmpty
-                                ? theme.textTheme.titleMedium
-                                : theme.textTheme.bodyMedium,
+                                ? theme.textTheme.titleLarge
+                                : theme.textTheme.bodyMedium?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            if (_accounts.length > 1) ...[
-              SectionHeader(tr('mailboxes')),
-              Card(
-                child: Column(
-                  children: [
-                    for (final a in _accounts)
-                      ListTile(
-                        leading: const Icon(Icons.inbox_outlined),
-                        title: Text(
-                          a,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: a == _account
-                            ? Icon(Icons.check, color: scheme.primary)
-                            : null,
-                        onTap: a == _account
-                            ? null
-                            : () {
-                                _selectFolder(account: a, box: 'INBOX');
-                                _selectTab(0);
-                              },
+                  ),
+                  if (_accounts.length > 1) ...[
+                    SectionHeader(tr('mailboxes')),
+                    Card(
+                      child: Column(
+                        children: [
+                          for (final a in _accounts)
+                            ListTile(
+                              leading: SenderAvatar(label: a, radius: 16),
+                              title: Text(
+                                a,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: a == _account
+                                  ? Icon(
+                                      Icons.check_rounded,
+                                      color: scheme.primary,
+                                    )
+                                  : null,
+                              onTap: a == _account
+                                  ? null
+                                  : () {
+                                      _selectFolder(account: a, box: 'INBOX');
+                                      _selectTab(0);
+                                    },
+                            ),
+                        ],
                       ),
+                    ),
                   ],
-                ),
-              ),
-            ],
-            SectionHeader(tr('language')),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.translate),
-                title: Text(tr('languageName')),
-                subtitle: Text(tr('languageHint')),
+                  SectionHeader(tr('language')),
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.translate_rounded),
+                      title: Text(tr('languageName')),
+                      subtitle: Text(tr('languageHint')),
+                    ),
+                  ),
+                  const SizedBox(height: Space.xl),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: scheme.error,
+                      side: BorderSide(
+                        color: scheme.error.withValues(alpha: .4),
+                      ),
+                    ),
+                    onPressed: _logout,
+                    icon: const Icon(Icons.logout_rounded),
+                    label: Text(tr('signOut')),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: Space.xl),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: scheme.error,
-                side: BorderSide(color: scheme.error.withValues(alpha: .5)),
-              ),
-              onPressed: _logout,
-              icon: const Icon(Icons.logout),
-              label: Text(tr('signOut')),
-            ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -906,34 +1208,80 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
     final extraWide = width >= kWideBreakpoint;
     final scheme = Theme.of(context).colorScheme;
     final destinations = [
-      (Icons.mail_outline, Icons.mail, 'navMail'),
-      (Icons.calendar_today_outlined, Icons.calendar_today, 'navCalendar'),
-      (Icons.person_outline, Icons.person, 'navAccount'),
+      DockDestination(
+        Icons.mail_outline_rounded,
+        Icons.mail_rounded,
+        tr('navMail'),
+      ),
+      DockDestination(
+        Icons.calendar_today_outlined,
+        Icons.calendar_today_rounded,
+        tr('navCalendar'),
+      ),
+      DockDestination(
+        Icons.person_outline_rounded,
+        Icons.person_rounded,
+        tr('navAccount'),
+      ),
     ];
+    final DockAction? action = switch (_tab) {
+      0 => DockAction(
+        icon: Icons.edit_outlined,
+        label: tr('compose'),
+        onPressed: () {
+          HapticFeedback.lightImpact();
+          _compose();
+        },
+      ),
+      1 => DockAction(
+        icon: Icons.add_rounded,
+        label: tr('newEvent'),
+        onPressed: () {
+          HapticFeedback.lightImpact();
+          _editEvent();
+        },
+      ),
+      _ => null,
+    };
     final Widget content = switch (_tab) {
       0 when wide => Row(
         children: [
-          if (extraWide) ...[
-            SizedBox(width: 260, child: _folderList(onPicked: null)),
-            const VerticalDivider(width: 1),
-          ],
-          SizedBox(width: extraWide ? 380 : 340, child: _list(true)),
-          const VerticalDivider(width: 1),
+          if (extraWide)
+            SizedBox(width: 248, child: _folderList(onPicked: null)),
+          SizedBox(
+            width: extraWide ? 392 : 340,
+            child: _list(true, folderPane: extraWide),
+          ),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: Motion.medium,
-              child: _opened == null
-                  ? StatusView(
-                      key: const ValueKey('none'),
-                      icon: Icons.mark_email_read_outlined,
-                      message: tr('selectMessage'),
-                    )
-                  : HeroMode(
-                      // List and reader are on screen together here.
-                      key: ValueKey(_opened!.key),
-                      enabled: false,
-                      child: _reader(_opened!),
-                    ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(0, Space.md, Space.md, 0),
+              child: Material(
+                color: scheme.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(Radii.xl),
+                  ),
+                  side: Theme.of(context).brightness == Brightness.dark
+                      ? BorderSide(color: scheme.outlineVariant)
+                      : BorderSide.none,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: AnimatedSwitcher(
+                  duration: Motion.medium,
+                  child: _opened == null
+                      ? StatusView(
+                          key: const ValueKey('none'),
+                          icon: Icons.drafts_outlined,
+                          message: tr('selectMessage'),
+                        )
+                      : HeroMode(
+                          // List and reader are on screen together here.
+                          key: ValueKey(_opened!.key),
+                          enabled: false,
+                          child: _reader(_opened!),
+                        ),
+                ),
+              ),
             ),
           ),
         ],
@@ -942,167 +1290,102 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
       1 => _calendarView(),
       _ => _accountView(),
     };
-    final Widget? fab = switch (_tab) {
-      0 => FloatingActionButton.extended(
-        heroTag: 'fab-compose',
-        tooltip: tr('compose'),
-        onPressed: () {
-          HapticFeedback.lightImpact();
-          _compose();
-        },
-        isExtended: _fabExtended,
-        icon: const Icon(Icons.edit_outlined),
-        label: Text(tr('compose')),
-      ),
-      1 => FloatingActionButton.extended(
-        heroTag: 'fab-event',
-        tooltip: tr('newEvent'),
-        onPressed: () {
-          HapticFeedback.lightImpact();
-          _editEvent();
-        },
-        icon: const Icon(Icons.add),
-        label: Text(tr('newEvent')),
-      ),
-      _ => null,
-    };
-    final title = _tab == 0
-        ? (_query.isNotEmpty
-              ? tr('searchResults', {'query': _query})
-              : folderLabel(_folder))
-        : tr(_tab == 1 ? 'calendarTitle' : 'accountTitle');
-    final mailbox = _accounts.length > 1 ? _account : null;
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            if (_tab == 0 && mailbox != null)
-              Text(
-                mailbox,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-          ],
+    final switcher = AnimatedSwitcher(
+      duration: Motion.medium,
+      switchInCurve: Motion.emphasized,
+      transitionBuilder: (child, a) => FadeTransition(
+        opacity: a,
+        child: SlideTransition(
+          position: Tween(
+            begin: const Offset(0, .015),
+            end: Offset.zero,
+          ).animate(a),
+          child: child,
         ),
-        leading: _tab == 0 && !extraWide
-            ? IconButton(
-                tooltip: tr('openFolders'),
-                icon: const Icon(Icons.menu),
-                onPressed: _folders,
-              )
-            : null,
-        automaticallyImplyLeading: false,
-        actions: [
-          if (_tab == 0) ...[
-            IconButton(
-              tooltip: tr('filterUnread'),
-              isSelected: _unread,
-              icon: const Icon(Icons.mark_email_unread_outlined),
-              selectedIcon: const Icon(Icons.mark_email_unread),
-              onPressed: () {
-                HapticFeedback.selectionClick();
-                setState(() => _unread = !_unread);
-                _refresh();
-              },
-            ),
-            IconButton(
-              tooltip: tr('refresh'),
-              icon: const Icon(Icons.refresh),
-              onPressed: _loading ? null : _refresh,
-            ),
-          ],
-          if (_tab == 1)
-            IconButton(
-              tooltip: tr('refresh'),
-              icon: const Icon(Icons.refresh),
-              onPressed: _calendarLoading ? null : _calendar,
-            ),
-          const SizedBox(width: Space.xs),
-        ],
       ),
-      floatingActionButton: AnimatedSwitcher(
-        duration: Motion.fast,
-        transitionBuilder: (child, a) =>
-            ScaleTransition(scale: a, child: child),
-        child: fab ?? const SizedBox.shrink(key: ValueKey('no-fab')),
-      ),
-      body: Column(
-        children: [
-          if (widget.session.offline && !_online)
-            MaterialBanner(
-              content: Text(tr('offline')),
-              leading: const Icon(Icons.cloud_off),
-              actions: [
-                TextButton(onPressed: _refresh, child: Text(tr('retry'))),
-              ],
-            ),
-          Expanded(
-            child: wide
-                ? Row(
-                    children: [
-                      SafeArea(
-                        right: false,
-                        top: false,
-                        child: NavigationRail(
-                          selectedIndex: _tab,
-                          onDestinationSelected: _selectTab,
-                          labelType: NavigationRailLabelType.all,
-                          groupAlignment: -1,
-                          destinations: [
-                            for (final d in destinations)
-                              NavigationRailDestination(
-                                icon: Icon(d.$1),
-                                selectedIcon: Icon(d.$2),
-                                label: Text(tr(d.$3)),
+      child: KeyedSubtree(key: ValueKey(_tab), child: content),
+    );
+    final offline = AnimatedSize(
+      duration: Motion.medium,
+      child: widget.session.offline && !_online
+          ? InlineErrorBanner(
+              message: tr('offline'),
+              icon: Icons.cloud_off_outlined,
+              onRetry: _refresh,
+            )
+          : const SizedBox(width: double.infinity),
+    );
+    return Scaffold(
+      extendBody: !wide,
+      body: wide
+          ? SafeArea(
+              bottom: false,
+              child: Row(
+                children: [
+                  NavigationRail(
+                    selectedIndex: _tab,
+                    onDestinationSelected: _selectTab,
+                    labelType: NavigationRailLabelType.all,
+                    groupAlignment: -1,
+                    minWidth: 88,
+                    leading: Padding(
+                      padding: const EdgeInsets.only(
+                        top: Space.sm,
+                        bottom: Space.lg,
+                      ),
+                      child: AnimatedSwitcher(
+                        duration: Motion.fast,
+                        transitionBuilder: (c, a) =>
+                            ScaleTransition(scale: a, child: c),
+                        child: action == null
+                            ? const SizedBox(
+                                key: ValueKey('no-action'),
+                                height: 52,
+                              )
+                            : DockActionButton(
+                                key: ValueKey(action.label),
+                                action: action,
+                                extended: false,
                               ),
-                          ],
-                        ),
                       ),
-                      const VerticalDivider(width: 1),
-                      Expanded(
-                        child: SafeArea(
-                          left: false,
-                          top: false,
-                          child: AnimatedSwitcher(
-                            duration: Motion.medium,
-                            child: KeyedSubtree(
-                              key: ValueKey(_tab),
-                              child: content,
-                            ),
-                          ),
+                    ),
+                    destinations: [
+                      for (final d in destinations)
+                        NavigationRailDestination(
+                          icon: Icon(d.icon),
+                          selectedIcon: Icon(d.selectedIcon),
+                          label: Text(d.label),
                         ),
-                      ),
                     ],
-                  )
-                : SafeArea(
-                    top: false,
-                    bottom: false,
-                    child: AnimatedSwitcher(
-                      duration: Motion.medium,
-                      child: KeyedSubtree(key: ValueKey(_tab), child: content),
+                  ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        offline,
+                        Expanded(child: switcher),
+                      ],
                     ),
                   ),
-          ),
-        ],
-      ),
+                ],
+              ),
+            )
+          : SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  offline,
+                  Expanded(child: switcher),
+                ],
+              ),
+            ),
       bottomNavigationBar: wide
           ? null
-          : NavigationBar(
+          : MailDock(
+              destinations: destinations,
               selectedIndex: _tab,
-              onDestinationSelected: _selectTab,
-              destinations: [
-                for (final d in destinations)
-                  NavigationDestination(
-                    icon: Icon(d.$1),
-                    selectedIcon: Icon(d.$2),
-                    label: tr(d.$3),
-                  ),
-              ],
+              onSelected: _selectTab,
+              action: action,
+              actionExtended: _fabExtended,
             ),
     );
   }
@@ -1118,6 +1401,7 @@ class MailReader extends StatefulWidget {
     required this.onCompose,
     this.onMailto,
     this.archiveBox,
+    this.onBack,
   });
   final MailApi api;
   final MailMessage message;
@@ -1128,6 +1412,9 @@ class MailReader extends StatefulWidget {
 
   /// Archive folder path; when set the reader offers a one-tap archive.
   final String? archiveBox;
+
+  /// Shows a back button in the reader's toolbar (phones).
+  final VoidCallback? onBack;
   @override
   State<MailReader> createState() => _MailReaderState();
 }
@@ -1321,19 +1608,26 @@ class _MailReaderState extends State<MailReader> {
     }
   }
 
-  Widget _skeleton() => Pulse(
+  Widget _skeleton() => Shimmer(
     child: Padding(
-      padding: const EdgeInsets.all(Space.lg),
+      padding: const EdgeInsets.all(Space.xl),
       child: Semantics(
         label: tr('loading'),
         child: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            SkeletonBox(width: 120, height: 10),
+            SizedBox(height: Space.md),
             FractionallySizedBox(
-              widthFactor: .8,
+              widthFactor: .85,
               child: SkeletonBox(height: 22),
             ),
-            SizedBox(height: Space.lg),
+            SizedBox(height: Space.sm),
+            FractionallySizedBox(
+              widthFactor: .5,
+              child: SkeletonBox(height: 22),
+            ),
+            SizedBox(height: Space.xl),
             Row(
               children: [
                 SkeletonBox(width: 44, height: 44, circle: true),
@@ -1356,11 +1650,11 @@ class _MailReaderState extends State<MailReader> {
                 ),
               ],
             ),
-            SizedBox(height: Space.xl),
+            SizedBox(height: Space.xxl),
             SkeletonBox(height: 12),
-            SizedBox(height: Space.sm),
+            SizedBox(height: Space.md),
             SkeletonBox(height: 12),
-            SizedBox(height: Space.sm),
+            SizedBox(height: Space.md),
             FractionallySizedBox(
               widthFactor: .7,
               child: SkeletonBox(height: 12),
@@ -1371,6 +1665,65 @@ class _MailReaderState extends State<MailReader> {
     ),
   );
 
+  /// Top bar: back (on phones) and the message actions.
+  Widget _toolbar(MailMessage? m) {
+    final busy = _busy || m == null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.xs, Space.xs, Space.xs, 0),
+      child: Row(
+        children: [
+          if (widget.onBack != null)
+            IconButton(
+              tooltip: tr('back'),
+              icon: const Icon(Icons.arrow_back_rounded),
+              onPressed: widget.onBack,
+            ),
+          const Spacer(),
+          if (m != null) ...[
+            if (widget.archiveBox != null)
+              IconButton(
+                tooltip: tr('archive'),
+                icon: const Icon(Icons.archive_outlined),
+                onPressed: busy
+                    ? null
+                    : () => _action(
+                        () => widget.api.moveMessage(m, widget.archiveBox!),
+                        removed: true,
+                        done: tr('archived'),
+                        doneIcon: Icons.archive_outlined,
+                      ),
+              ),
+            IconButton(
+              tooltip: tr('delete'),
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: busy ? null : () => _delete(m),
+            ),
+            IconButton(
+              tooltip: tr(m.seen ? 'markUnread' : 'markRead'),
+              icon: Icon(
+                m.seen
+                    ? Icons.mark_email_unread_outlined
+                    : Icons.mark_email_read_outlined,
+              ),
+              onPressed: busy
+                  ? null
+                  : () => _action(
+                      () => widget.api.setSeen(m, !m.seen),
+                      updated: m.withFlag(kFlagSeen, !m.seen),
+                      done: m.seen ? tr('markedUnread') : null,
+                    ),
+            ),
+            IconButton(
+              tooltip: tr('moveTo'),
+              icon: const Icon(Icons.drive_file_move_outline),
+              onPressed: busy ? null : () => _move(m),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _header(MailMessage m) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -1380,32 +1733,47 @@ class _MailReaderState extends State<MailReader> {
       color: scheme.onSurfaceVariant,
     );
     Widget addressLine(String label, List<MailAddress> list) => Padding(
-      padding: const EdgeInsets.only(top: Space.xxs),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: '$label  ',
+      padding: const EdgeInsets.only(top: Space.xs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 76,
+            child: Text(
+              label,
               style: muted?.copyWith(fontWeight: FontWeight.w600),
             ),
-            TextSpan(text: MailAddress.joinFormatted(list)),
-          ],
-        ),
-        style: theme.textTheme.bodySmall,
+          ),
+          Expanded(
+            child: SelectableText(
+              MailAddress.joinFormatted(list),
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+        ],
       ),
     );
+    final recipients = [...m.to, ...m.cc];
     final busy = _busy;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SelectableText(subjectLabel(m), style: theme.textTheme.titleLarge),
-        const SizedBox(height: Space.md),
+        if (m.date != null) ...[
+          Eyebrow(formatFullDate(context, m.date), color: scheme.primary),
+          const SizedBox(height: Space.sm),
+        ],
+        SelectableText(subjectLabel(m), style: theme.textTheme.headlineSmall),
+        const SizedBox(height: Space.lg + Space.xs),
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Hero(
               tag: 'avatar-${m.key}',
-              child: SenderAvatar(label: senderLabel(m), radius: 22),
+              child: SenderAvatar(
+                label: senderLabel(m),
+                seed: sender?.address,
+                radius: 22,
+              ),
             ),
             const SizedBox(width: Space.md),
             Expanded(
@@ -1427,7 +1795,6 @@ class _MailReaderState extends State<MailReader> {
                       overflow: TextOverflow.ellipsis,
                       style: muted,
                     ),
-                  Text(formatFullDate(context, m.date), style: muted),
                 ],
               ),
             ),
@@ -1438,7 +1805,7 @@ class _MailReaderState extends State<MailReader> {
                 transitionBuilder: (c, a) =>
                     ScaleTransition(scale: a, child: c),
                 child: Icon(
-                  m.flagged ? Icons.star : Icons.star_border,
+                  m.flagged ? Icons.star_rounded : Icons.star_border_rounded,
                   key: ValueKey(m.flagged),
                   color: m.flagged ? colors.star : null,
                 ),
@@ -1455,20 +1822,43 @@ class _MailReaderState extends State<MailReader> {
             ),
           ],
         ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-              visualDensity: VisualDensity.compact,
+        const SizedBox(height: Space.xs),
+        // "to Alice, Bob ▾" expands into the full address block.
+        InkWell(
+          borderRadius: BorderRadius.circular(Radii.sm),
+          onTap: () => setState(() => _details = !_details),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    recipients.isEmpty
+                        ? tr(_details ? 'hideDetails' : 'details')
+                        : tr('toRecipients', {
+                            'names': recipients
+                                .map((a) => a.display)
+                                .join(', '),
+                          }),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: muted,
+                  ),
+                ),
+                Semantics(
+                  label: tr(_details ? 'hideDetails' : 'details'),
+                  child: AnimatedRotation(
+                    turns: _details ? .5 : 0,
+                    duration: Motion.fast,
+                    child: Icon(
+                      Icons.expand_more_rounded,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            onPressed: () => setState(() => _details = !_details),
-            icon: AnimatedRotation(
-              turns: _details ? .5 : 0,
-              duration: Motion.fast,
-              child: const Icon(Icons.expand_more, size: 20),
-            ),
-            label: Text(tr(_details ? 'hideDetails' : 'details')),
           ),
         ),
         AnimatedSize(
@@ -1476,8 +1866,19 @@ class _MailReaderState extends State<MailReader> {
           curve: Curves.easeOutCubic,
           alignment: Alignment.topLeft,
           child: _details
-              ? Padding(
-                  padding: const EdgeInsets.only(bottom: Space.sm),
+              ? Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(top: Space.xs),
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.md,
+                    Space.sm,
+                    Space.md,
+                    Space.md,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(Radii.md),
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1486,86 +1887,37 @@ class _MailReaderState extends State<MailReader> {
                       if (m.cc.isNotEmpty) addressLine(tr('cc'), m.cc),
                       if (m.replyTo.isNotEmpty)
                         addressLine(tr('replyToLabel'), m.replyTo),
+                      if (m.date != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: Space.xs),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 76,
+                                child: Text(
+                                  tr('date'),
+                                  style: muted?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  formatFullDate(context, m.date),
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 )
               : const SizedBox(width: double.infinity),
         ),
-        const SizedBox(height: Space.xs),
-        Wrap(
-          spacing: Space.sm,
-          runSpacing: Space.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            FilledButton.tonalIcon(
-              onPressed: busy ? null : () => widget.onCompose(m, false, false),
-              icon: const Icon(Icons.reply),
-              label: Text(tr('reply')),
-            ),
-            OutlinedButton.icon(
-              onPressed: busy ? null : () => widget.onCompose(m, false, true),
-              icon: const Icon(Icons.reply_all),
-              label: Text(tr('replyAll')),
-            ),
-            OutlinedButton.icon(
-              onPressed: busy ? null : () => widget.onCompose(m, true, false),
-              icon: const Icon(Icons.forward),
-              label: Text(tr('forward')),
-            ),
-          ],
-        ),
-        const SizedBox(height: Space.sm),
-        Wrap(
-          spacing: Space.xs,
-          children: [
-            if (widget.archiveBox != null)
-              IconButton(
-                tooltip: tr('archive'),
-                icon: const Icon(Icons.archive_outlined),
-                onPressed: busy
-                    ? null
-                    : () => _action(
-                        () => widget.api.moveMessage(m, widget.archiveBox!),
-                        removed: true,
-                        done: tr('archived'),
-                        doneIcon: Icons.archive_outlined,
-                      ),
-              ),
-            IconButton(
-              tooltip: tr(m.seen ? 'markUnread' : 'markRead'),
-              icon: Icon(
-                m.seen
-                    ? Icons.mark_email_unread_outlined
-                    : Icons.mark_email_read_outlined,
-              ),
-              onPressed: busy
-                  ? null
-                  : () => _action(
-                      () => widget.api.setSeen(m, !m.seen),
-                      updated: m.withFlag(kFlagSeen, !m.seen),
-                      done: m.seen ? tr('markedUnread') : null,
-                    ),
-            ),
-            IconButton(
-              tooltip: tr('moveTo'),
-              icon: const Icon(Icons.drive_file_move_outline),
-              onPressed: busy ? null : () => _move(m),
-            ),
-            IconButton(
-              tooltip: tr('delete'),
-              icon: const Icon(Icons.delete_outline),
-              onPressed: busy ? null : () => _delete(m),
-            ),
-          ],
-        ),
         if (m.visibleAttachments.isNotEmpty) ...[
-          const SizedBox(height: Space.sm),
-          Text(
-            '${tr('attachments')} · ${m.visibleAttachments.length}',
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
+          const SizedBox(height: Space.lg),
+          Eyebrow('${tr('attachments')} · ${m.visibleAttachments.length}'),
           const SizedBox(height: Space.sm),
           Wrap(
             spacing: Space.sm,
@@ -1588,22 +1940,159 @@ class _MailReaderState extends State<MailReader> {
     );
   }
 
+  /// Bottom bar with the reply actions; Reply is the primary one.
+  Widget _replyBar(MailMessage m) {
+    final scheme = Theme.of(context).colorScheme;
+    final busy = _busy;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.md,
+            Space.sm,
+            Space.md,
+            Space.sm,
+          ),
+          child: Row(
+            children: [
+              Flexible(
+                fit: MediaQuery.sizeOf(context).width >= kSplitBreakpoint
+                    ? FlexFit.loose
+                    : FlexFit.tight,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(160, 48),
+                  ),
+                  onPressed: busy
+                      ? null
+                      : () => widget.onCompose(m, false, false),
+                  icon: const Icon(Icons.reply_rounded),
+                  label: Text(
+                    tr('reply'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              IconButton.filledTonal(
+                tooltip: tr('replyAll'),
+                onPressed: busy ? null : () => widget.onCompose(m, false, true),
+                icon: const Icon(Icons.reply_all_rounded),
+              ),
+              const SizedBox(width: Space.xs),
+              IconButton.filledTonal(
+                tooltip: tr('forward'),
+                onPressed: busy ? null : () => widget.onCompose(m, true, false),
+                icon: const Icon(Icons.forward_rounded),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final m = _mail;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final Widget child;
     if (_error != null) {
       child = StatusView(
         key: const ValueKey('error'),
-        icon: Icons.error_outline,
+        icon: Icons.error_outline_rounded,
         tone: StatusTone.error,
-        message: tr('errLoadMessage'),
+        title: tr('errLoadMessage'),
+        message: errorText(_error!),
         actionLabel: tr('retry'),
         onAction: _load,
       );
     } else if (m == null) {
       child = KeyedSubtree(key: const ValueKey('loading'), child: _skeleton());
     } else {
+      const pad = EdgeInsets.fromLTRB(
+        Space.lg + Space.xs,
+        Space.sm,
+        Space.lg + Space.xs,
+        Space.md,
+      );
+      final Widget body;
+      if (m.html.isNotEmpty) {
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              flex: 0,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * .45,
+                ),
+                child: SingleChildScrollView(padding: pad, child: _header(m)),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.md,
+                  0,
+                  Space.md,
+                  Space.sm,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(Radii.lg),
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(Radii.lg),
+                      border: Border.all(color: scheme.outlineVariant),
+                    ),
+                    child: HtmlMailBody(
+                      html: m.html,
+                      onMailto: widget.onMailto,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      } else {
+        // Plain text: one scroll for header and body, set for reading.
+        body = SingleChildScrollView(
+          padding: pad,
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _header(m),
+                  const SizedBox(height: Space.lg),
+                  Divider(color: scheme.outlineVariant),
+                  const SizedBox(height: Space.lg),
+                  if (m.text.isEmpty)
+                    Text(
+                      tr('emptyBody'),
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    )
+                  else
+                    PlainMailBody(text: m.text),
+                  const SizedBox(height: Space.xl),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
       child = Column(
         key: const ValueKey('mail'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1612,48 +2101,24 @@ class _MailReaderState extends State<MailReader> {
             height: 2,
             child: _busy ? const LinearProgressIndicator() : null,
           ),
-          Flexible(
-            flex: 0,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * .5,
-              ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  Space.lg,
-                  Space.sm,
-                  Space.lg,
-                  Space.md,
-                ),
-                child: _header(m),
-              ),
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: m.html.isNotEmpty
-                ? HtmlMailBody(html: m.html, onMailto: widget.onMailto)
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.all(Space.lg),
-                    child: SelectableText(
-                      m.text.isEmpty ? tr('emptyBody') : m.text,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        height: 1.5,
-                        color: m.text.isEmpty
-                            ? Theme.of(context).colorScheme.onSurfaceVariant
-                            : null,
-                      ),
-                    ),
-                  ),
-          ),
+          Expanded(child: body),
+          _replyBar(m),
         ],
       );
     }
-    return AnimatedSwitcher(duration: Motion.medium, child: child);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _toolbar(m),
+        Expanded(
+          child: AnimatedSwitcher(duration: Motion.medium, child: child),
+        ),
+      ],
+    );
   }
 }
 
-/// Compact attachment card: type icon, name, size; tap opens, the cloud
+/// Attachment card: a tinted type tile, name and size; tap opens, the cloud
 /// button saves to Docs.
 class AttachmentChip extends StatelessWidget {
   const AttachmentChip({
@@ -1676,11 +2141,11 @@ class AttachmentChip extends StatelessWidget {
     final scheme = theme.colorScheme;
     final a = attachment;
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 280, minHeight: 56),
+      constraints: const BoxConstraints(maxWidth: 300, minHeight: 60),
       child: Material(
-        color: scheme.surfaceContainer,
+        color: scheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.md),
+          borderRadius: BorderRadius.circular(Radii.lg),
           side: BorderSide(color: scheme.outlineVariant),
         ),
         clipBehavior: Clip.antiAlias,
@@ -1688,7 +2153,7 @@ class AttachmentChip extends StatelessWidget {
           onTap: enabled ? onOpen : null,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-              Space.md,
+              Space.sm,
               Space.sm,
               Space.xs,
               Space.sm,
@@ -1696,17 +2161,27 @@ class AttachmentChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
-                  width: 24,
-                  height: 24,
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(Radii.md),
+                  ),
                   child: loading
-                      ? const Padding(
-                          padding: EdgeInsets.all(2),
-                          child: CircularProgressIndicator(strokeWidth: 2.5),
+                      ? SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: scheme.onPrimaryContainer,
+                          ),
                         )
                       : Icon(
                           attachmentIcon(a.contentType, a.filename),
-                          color: scheme.primary,
+                          size: 22,
+                          color: scheme.onPrimaryContainer,
                         ),
                 ),
                 const SizedBox(width: Space.md),
@@ -1727,6 +2202,8 @@ class AttachmentChip extends StatelessWidget {
                         formatBytes(a.size),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: scheme.onSurfaceVariant,
+                          letterSpacing: .2,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],
@@ -1739,7 +2216,7 @@ class AttachmentChip extends StatelessWidget {
                     onPressed: enabled ? onSaveToDocs : null,
                   )
                 else
-                  const SizedBox(width: Space.sm),
+                  const SizedBox(width: Space.md),
               ],
             ),
           ),
