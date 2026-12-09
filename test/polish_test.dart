@@ -13,6 +13,8 @@ import 'package:noemt_mail/theme.dart';
 import 'package:noemt_mail/ui/calendar_view.dart';
 import 'package:noemt_mail/ui/common.dart';
 import 'package:noemt_mail/ui/compose_screen.dart';
+import 'package:noemt_mail/ui/dock.dart';
+import 'package:noemt_mail/ui/html_body.dart';
 import 'package:noemt_mail/ui/login_screen.dart';
 import 'package:noemt_mail/ui/mail_home.dart';
 import 'package:noemt_mail/ui/message_tile.dart';
@@ -310,6 +312,43 @@ void main() {
     expect(attachmentIcon('', 'photo.JPG'), Icons.image_outlined);
     expect(attachmentIcon('', 'sheet.xlsx'), Icons.table_chart_outlined);
     expect(attachmentIcon('', 'blob'), Icons.insert_drive_file_outlined);
+  });
+
+  test('Monograms use initials and a stable per-sender colour', () {
+    expect(monogram('Clara Weiss'), 'CW');
+    expect(monogram('clara.weiss@example.com'), 'C');
+    expect(monogram('Sender 42'), 'S');
+    expect(monogram('  '), '?');
+    expect(stableHash('a@b.dev'), stableHash('A@B.dev'));
+    expect(stableHash('a@b.dev'), isNot(stableHash('c@d.dev')));
+  });
+
+  test('Plain bodies split quoted lines into their own blocks', () {
+    final blocks = PlainMailBody.blocks(
+      'Hello\n\nThanks!\n\n> On Monday you wrote:\n> Hi\n\nBye',
+    );
+    expect(blocks, [
+      (false, 'Hello\n\nThanks!'),
+      (true, 'On Monday you wrote:\nHi'),
+      (false, 'Bye'),
+    ]);
+  });
+
+  testWidgets('Message list is grouped by day and the dock carries compose', (
+    tester,
+  ) async {
+    final backend = FakeBackend();
+    await pumpHome(tester, backend);
+    expect(find.text('TODAY'), findsOneWidget);
+    expect(find.byType(MailDock), findsOneWidget);
+    expect(find.byTooltip('Compose'), findsOneWidget);
+    expect(find.text('3 messages'), findsOneWidget);
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('New event'), findsOneWidget);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DockActionButton), findsNothing);
   });
 
   test('Every tr() key used in lib/ exists in English and German', () {
