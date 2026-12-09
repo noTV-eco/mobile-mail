@@ -88,6 +88,7 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final wide = MediaQuery.sizeOf(context).width >= kSplitBreakpoint;
     final form = Column(
       key: ValueKey(_two),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -95,18 +96,16 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
       children: [
         Text(
           tr(_two ? 'twoFactorTitle' : 'signInTitle'),
-          textAlign: TextAlign.center,
-          style: theme.textTheme.headlineMedium,
+          style: theme.textTheme.titleLarge,
         ),
-        const SizedBox(height: Space.sm),
+        const SizedBox(height: Space.xs),
         Text(
           tr(_two ? 'twoFactorSubtitle' : 'signInSubtitle'),
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyLarge?.copyWith(
+          style: theme.textTheme.bodyMedium?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: Space.xl + Space.sm),
+        const SizedBox(height: Space.xl),
         if (!_two) ...[
           TextField(
             controller: _email,
@@ -119,10 +118,10 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
             onSubmitted: (_) => _passwordFocus.requestFocus(),
             decoration: InputDecoration(
               labelText: tr('email'),
-              prefixIcon: const Icon(Icons.alternate_email),
+              prefixIcon: const Icon(Icons.alternate_email_rounded),
             ),
           ),
-          const SizedBox(height: Space.lg),
+          const SizedBox(height: Space.md),
           TextField(
             controller: _password,
             focusNode: _passwordFocus,
@@ -136,7 +135,7 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
             onSubmitted: (_) => _submit(),
             decoration: InputDecoration(
               labelText: tr('password'),
-              prefixIcon: const Icon(Icons.lock_outline),
+              prefixIcon: const Icon(Icons.lock_outline_rounded),
               suffixIcon: IconButton(
                 tooltip: tr(_hide ? 'showPassword' : 'hidePassword'),
                 onPressed: () => setState(() => _hide = !_hide),
@@ -159,7 +158,7 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
             enableSuggestions: false,
             autofillHints: const [AutofillHints.oneTimeCode],
             textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge?.copyWith(letterSpacing: 4),
+            style: theme.textTheme.headlineSmall?.copyWith(letterSpacing: 6),
             decoration: InputDecoration(
               labelText: tr('twoFactorCode'),
               prefixIcon: const Icon(Icons.verified_user_outlined),
@@ -174,38 +173,11 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
               ? const SizedBox(width: double.infinity, height: Space.xl)
               : Padding(
                   padding: const EdgeInsets.symmetric(vertical: Space.lg),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Container(
-                      padding: const EdgeInsets.all(Space.md),
-                      decoration: BoxDecoration(
-                        color: scheme.errorContainer,
-                        borderRadius: BorderRadius.circular(Radii.md),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.error_outline,
-                            size: 20,
-                            color: scheme.onErrorContainer,
-                          ),
-                          const SizedBox(width: Space.md),
-                          Expanded(
-                            child: Text(
-                              _error!,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: scheme.onErrorContainer,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  child: FormErrorCard(message: _error!),
                 ),
         ),
         FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(64, 54)),
           onPressed: _busy ? null : _submit,
           child: AnimatedSwitcher(
             duration: Motion.fast,
@@ -232,50 +204,135 @@ class _MailLoginScreenState extends State<MailLoginScreen> {
         ],
       ],
     );
+    final card = Container(
+      padding: const EdgeInsets.all(Space.xl),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(Radii.xl),
+        border: theme.brightness == Brightness.dark
+            ? Border.all(color: scheme.outlineVariant)
+            : null,
+        boxShadow: [
+          BoxShadow(
+            color: scheme.shadow.withValues(alpha: .05),
+            blurRadius: 24,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: AnimatedSwitcher(
+        duration: Motion.medium,
+        transitionBuilder: (child, a) => FadeTransition(
+          opacity: a,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, .04),
+              end: Offset.zero,
+            ).animate(a),
+            child: child,
+          ),
+        ),
+        child: form,
+      ),
+    );
+    final brand = Row(
+      children: [
+        const AppLogo(size: 44),
+        const SizedBox(width: Space.md),
+        const Flexible(child: Wordmark(size: 20)),
+      ],
+    );
+    final headline = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          tr('loginHeadline'),
+          style:
+              (wide
+                      ? theme.textTheme.displaySmall?.copyWith(fontSize: 44)
+                      : theme.textTheme.displaySmall)
+                  ?.copyWith(color: scheme.onSurface),
+        ),
+        const SizedBox(height: Space.md),
+        Text(
+          tr('loginTagline'),
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+    final Widget body;
+    if (wide) {
+      body = Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(Space.xxl),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: Space.xxl * 2),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        brand,
+                        const SizedBox(height: Space.xxl * 1.5),
+                        headline,
+                      ],
+                    ),
+                  ),
+                ),
+                SizedBox(width: 420, child: AutofillGroup(child: card)),
+              ],
+            ),
+          ),
+        ),
+      );
+    } else {
+      body = Center(
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.xl,
+            Space.lg,
+            Space.xl,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: AutofillGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+                    child: brand,
+                  ),
+                  const SizedBox(height: Space.xxl),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+                    child: headline,
+                  ),
+                  const SizedBox(height: Space.xl + Space.sm),
+                  card,
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return PopScope(
       canPop: !_two,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_busy) _cancel2fa();
       },
       child: Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.symmetric(
-                horizontal: Space.xl,
-                vertical: Space.xxl,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 400),
-                child: AutofillGroup(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Center(child: AppLogo(size: 88)),
-                      const SizedBox(height: Space.xl),
-                      AnimatedSwitcher(
-                        duration: Motion.medium,
-                        transitionBuilder: (child, a) => FadeTransition(
-                          opacity: a,
-                          child: SlideTransition(
-                            position: Tween(
-                              begin: const Offset(0, .04),
-                              end: Offset.zero,
-                            ).animate(a),
-                            child: child,
-                          ),
-                        ),
-                        child: form,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        body: InkWash(child: SafeArea(child: body)),
       ),
     );
   }

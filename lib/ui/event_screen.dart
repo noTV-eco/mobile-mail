@@ -180,51 +180,31 @@ class _EventScreenState extends State<EventScreen> {
                           ? const SizedBox(width: double.infinity)
                           : Padding(
                               padding: const EdgeInsets.only(bottom: Space.lg),
-                              child: Semantics(
-                                liveRegion: true,
-                                child: Container(
-                                  padding: const EdgeInsets.all(Space.md),
-                                  decoration: BoxDecoration(
-                                    color: scheme.errorContainer,
-                                    borderRadius: BorderRadius.circular(
-                                      Radii.md,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.error_outline,
-                                        size: 20,
-                                        color: scheme.onErrorContainer,
-                                      ),
-                                      const SizedBox(width: Space.md),
-                                      Expanded(
-                                        child: Text(
-                                          _error!,
-                                          style: theme.textTheme.bodyMedium
-                                              ?.copyWith(
-                                                color: scheme.onErrorContainer,
-                                              ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
+                              child: FormErrorCard(message: _error!),
                             ),
                     ),
+                    // The title is set like a headline, not boxed in.
                     TextField(
                       controller: _title,
                       autofocus: widget.event == null,
                       textInputAction: TextInputAction.next,
                       textCapitalization: TextCapitalization.sentences,
-                      style: theme.textTheme.titleMedium,
+                      style: theme.textTheme.headlineSmall,
+                      maxLines: null,
                       decoration: InputDecoration(
-                        labelText: tr('eventTitle'),
-                        prefixIcon: const Icon(Icons.title),
+                        hintText: tr('eventTitle'),
+                        labelText: null,
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: Space.xs,
+                          vertical: Space.md,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: Space.lg),
+                    const SizedBox(height: Space.md),
                     Card(
                       child: Column(
                         children: [
@@ -253,25 +233,20 @@ class _EventScreenState extends State<EventScreen> {
                             }),
                           ),
                           const Divider(indent: Space.lg, endIndent: Space.lg),
-                          ListTile(
-                            leading: const Icon(Icons.play_circle_outline),
-                            title: Text(tr('start')),
-                            subtitle: Text(_when(_start)),
-                            trailing: const Icon(Icons.edit_calendar_outlined),
+                          _WhenRow(
+                            label: tr('start'),
+                            value: _when(_start),
+                            icon: Icons.play_circle_outline_rounded,
                             onTap: () => _date(true),
                           ),
-                          ListTile(
-                            leading: const Icon(Icons.stop_circle_outlined),
-                            title: Text(tr('end')),
-                            subtitle: Text(
-                              _when(_end),
-                              style: invalidRange
-                                  ? TextStyle(color: scheme.error)
-                                  : null,
-                            ),
-                            trailing: const Icon(Icons.edit_calendar_outlined),
+                          _WhenRow(
+                            label: tr('end'),
+                            value: _when(_end),
+                            icon: Icons.stop_circle_outlined,
+                            error: invalidRange,
                             onTap: () => _date(false),
                           ),
+                          const SizedBox(height: Space.xs),
                         ],
                       ),
                     ),
@@ -283,21 +258,23 @@ class _EventScreenState extends State<EventScreen> {
                       decoration: InputDecoration(
                         labelText: tr('location'),
                         prefixIcon: const Icon(Icons.place_outlined),
+                        fillColor: scheme.surface,
                       ),
                     ),
-                    const SizedBox(height: Space.lg),
+                    const SizedBox(height: Space.md),
                     TextField(
                       controller: _description,
-                      minLines: 3,
+                      minLines: 4,
                       maxLines: null,
                       keyboardType: TextInputType.multiline,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: InputDecoration(
                         labelText: tr('details'),
                         alignLabelWithHint: true,
+                        fillColor: scheme.surface,
                         prefixIcon: const Padding(
-                          padding: EdgeInsets.only(bottom: 48),
-                          child: Icon(Icons.notes),
+                          padding: EdgeInsets.only(bottom: 64),
+                          child: Icon(Icons.notes_rounded),
                         ),
                       ),
                     ),
@@ -306,6 +283,60 @@ class _EventScreenState extends State<EventScreen> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Start/end row: small caption above a large date, tap to pick.
+class _WhenRow extends StatelessWidget {
+  const _WhenRow({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.onTap,
+    this.error = false,
+  });
+  final String label, value;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.md,
+          Space.lg,
+          Space.md,
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: scheme.onSurfaceVariant),
+            const SizedBox(width: Space.lg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Eyebrow(label),
+                  const SizedBox(height: Space.xxs),
+                  Text(
+                    value,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: error ? scheme.error : null,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.edit_calendar_outlined, color: scheme.primary),
+          ],
         ),
       ),
     );

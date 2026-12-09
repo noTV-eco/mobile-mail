@@ -186,7 +186,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
               constraints: const BoxConstraints(minWidth: 64),
               child: Text(
                 label,
-                style: theme.textTheme.bodyMedium?.copyWith(
+                style: theme.textTheme.labelLarge?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -241,7 +241,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
             IconButton(
               tooltip: tr('addAttachment'),
               onPressed: _sending ? null : _pick,
-              icon: const Icon(Icons.attach_file),
+              icon: const Icon(Icons.attach_file_rounded),
             ),
             Padding(
               padding: const EdgeInsets.only(right: Space.sm),
@@ -261,7 +261,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                           color: scheme.onSurface.withValues(alpha: .6),
                         ),
                       )
-                    : const Icon(Icons.send, size: 18),
+                    : const Icon(Icons.send_rounded, size: 18),
                 label: Text(tr(_sending ? 'sending' : 'send')),
               ),
             ),
@@ -280,43 +280,21 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   alignment: Alignment.topCenter,
                   child: _error == null
                       ? const SizedBox(width: double.infinity)
-                      : Semantics(
-                          liveRegion: true,
-                          child: Material(
-                            color: scheme.errorContainer,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: Space.lg,
-                                vertical: Space.md,
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.error_outline,
-                                    size: 20,
-                                    color: scheme.onErrorContainer,
-                                  ),
-                                  const SizedBox(width: Space.md),
-                                  Expanded(
-                                    child: Text(
-                                      _error!,
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(
-                                            color: scheme.onErrorContainer,
-                                          ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                      : Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            Space.lg,
+                            Space.sm,
+                            Space.lg,
+                            Space.sm,
                           ),
+                          child: FormErrorCard(message: _error!),
                         ),
                 ),
                 if (widget.fromAccount != null) ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: Space.lg,
-                      vertical: Space.md + 2,
+                      vertical: Space.sm + 2,
                     ),
                     child: Row(
                       children: [
@@ -324,23 +302,50 @@ class _ComposeScreenState extends State<ComposeScreen> {
                           constraints: const BoxConstraints(minWidth: 64),
                           child: Text(
                             tr('from'),
-                            style: theme.textTheme.bodyMedium?.copyWith(
+                            style: theme.textTheme.labelLarge?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
                         ),
-                        Expanded(
-                          child: Text(
-                            widget.fromAccount!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyLarge,
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(
+                              Space.xs,
+                              Space.xs,
+                              Space.md,
+                              Space.xs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerLow,
+                              borderRadius: BorderRadius.circular(Radii.pill),
+                              border: Border.all(color: scheme.outlineVariant),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SenderAvatar(
+                                  label: widget.fromAccount!,
+                                  radius: 12,
+                                ),
+                                const SizedBox(width: Space.sm),
+                                Flexible(
+                                  child: Text(
+                                    widget.fromAccount!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const Divider(),
+                  const Divider(indent: Space.lg, endIndent: Space.lg),
                 ],
                 _field(
                   label: tr('to'),
@@ -353,19 +358,19 @@ class _ComposeScreenState extends State<ComposeScreen> {
                           child: Text(tr('ccBccShort')),
                         ),
                 ),
-                const Divider(),
+                const Divider(indent: Space.lg, endIndent: Space.lg),
                 if (_showCc || _cc.text.isNotEmpty || _bcc.text.isNotEmpty) ...[
                   _field(label: tr('cc'), controller: _cc),
-                  const Divider(),
+                  const Divider(indent: Space.lg, endIndent: Space.lg),
                   _field(label: tr('bcc'), controller: _bcc),
-                  const Divider(),
+                  const Divider(indent: Space.lg, endIndent: Space.lg),
                 ],
                 _field(
                   label: tr('subject'),
                   controller: _subject,
                   email: false,
                 ),
-                const Divider(),
+                const Divider(indent: Space.lg, endIndent: Space.lg),
                 if (_attachments.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
@@ -374,11 +379,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
                       Space.lg,
                       0,
                     ),
-                    child: Text(
+                    child: Eyebrow(
                       '${tr('attachments')} · ${_attachments.length} · ${formatBytes(totalSize)}',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
                     ),
                   ),
                   Padding(
@@ -418,7 +420,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                       ],
                     ),
                   ),
-                  const Divider(),
+                  const Divider(indent: Space.lg, endIndent: Space.lg),
                 ],
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Space.lg),
@@ -430,7 +432,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     keyboardType: TextInputType.multiline,
                     textInputAction: TextInputAction.newline,
                     textCapitalization: TextCapitalization.sentences,
-                    style: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
+                    style: theme.textTheme.bodyLarge?.copyWith(height: 1.6),
                     decoration: InputDecoration(
                       hintText: tr('composeBodyHint'),
                       border: InputBorder.none,
