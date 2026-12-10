@@ -543,9 +543,7 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showSnack(
                   width: 3,
                   height: 18,
                   // Red that reads on the inverted snackbar ground.
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? MailPalette.postalRed
-                      : MailPalette.postalRedDark,
+                  color: Theme.of(context).colorScheme.inversePrimary,
                 ),
                 const SizedBox(width: Space.md),
                 Expanded(child: Text(message)),

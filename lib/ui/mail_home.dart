@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:noemt_m3e/noemt_m3e.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:open_filex/open_filex.dart';
 
@@ -931,6 +932,7 @@ class _MailHomeScreenState extends State<MailHomeScreen> {
                         },
                 ),
             ],
+            const AppearanceTile(),
             GroupTitle(tr('language')),
             ListTile(
               title: Text(tr('languageName')),

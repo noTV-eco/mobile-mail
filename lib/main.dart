@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:noemt_m3e/noemt_m3e.dart';
 
 import 'l10n.dart';
 import 'api/mail_api.dart';
@@ -29,14 +30,29 @@ class NoemtMailApp extends StatefulWidget {
 class _NoemtMailAppState extends State<NoemtMailApp> {
   late final MailAuthClient _auth = widget.auth ?? MailAuthClient();
   late final MailApi _api = MailApi(auth: _auth);
+  late final AccountThemeController _theme = AccountThemeController(
+    headers: () => ssoCookieHeaders(_auth.cookie),
+    fallbackSeed: NoemtTheme.accentSeed,
+    onLanguage: L10n.setLanguage,
+    onSignedOut: _check,
+  );
   MailSession? _session;
   bool _checking = true;
 
   @override
   void initState() {
     super.initState();
+    _theme.start();
     _check();
   }
+
+  @override
+  void dispose() {
+    _theme.dispose();
+    super.dispose();
+  }
+
+  void _syncTheme() => _session == null ? _theme.disconnect() : _theme.connect();
 
   Future<void> _check() async {
     try {
@@ -47,6 +63,7 @@ class _NoemtMailAppState extends State<NoemtMailApp> {
           L10n.setLanguage(s.language ?? L10n.deviceLanguage());
           _checking = false;
         });
+        _syncTheme();
       }
     } catch (_) {
       if (mounted) setState(() => _checking = false);
@@ -55,7 +72,9 @@ class _NoemtMailAppState extends State<NoemtMailApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<String>(
+    return AccountThemeBuilder(
+      controller: _theme,
+      builder: (context, _, _, mode) => ValueListenableBuilder<String>(
       valueListenable: L10n.language,
       builder: (context, _, _) => MaterialApp(
         locale: L10n.locale,
@@ -63,12 +82,12 @@ class _NoemtMailAppState extends State<NoemtMailApp> {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         title: tr('appTitle'),
         debugShowCheckedModeBanner: false,
-        theme: NoemtTheme.light(),
-        darkTheme: NoemtTheme.dark(),
-        themeMode: ThemeMode.system,
+        theme: NoemtTheme.light(_theme.effective),
+        darkTheme: NoemtTheme.dark(_theme.effective),
+        themeMode: mode,
         builder: (context, child) => AnnotatedRegion(
           value: NoemtTheme.overlayStyle(Theme.of(context).brightness),
-          child: child!,
+          child: M3eScale.wrap(context, child),
         ),
         home: AnimatedSwitcher(
           duration: Motion.medium,
@@ -80,19 +99,26 @@ class _NoemtMailAppState extends State<NoemtMailApp> {
                     ? MailLoginScreen(
                         key: const ValueKey('login'),
                         auth: _auth,
-                        onSignedIn: (s) => setState(() {
-                          L10n.setLanguage(s.language ?? L10n.deviceLanguage());
-                          _session = s;
-                        }),
+                        onSignedIn: (s) {
+                          setState(() {
+                            L10n.setLanguage(s.language ?? L10n.deviceLanguage());
+                            _session = s;
+                          });
+                          _syncTheme();
+                        },
                       )
                     : MailHomeScreen(
                         key: ValueKey('home:${_session!.email}'),
                         api: _api,
                         auth: _auth,
                         session: _session!,
-                        onSignedOut: () => setState(() => _session = null),
+                        onSignedOut: () {
+                          setState(() => _session = null);
+                          _syncTheme();
+                        },
                       )),
         ),
+      ),
       ),
     );
   }

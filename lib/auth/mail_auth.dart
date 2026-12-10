@@ -138,6 +138,9 @@ class MailAuthClient {
   bool get hasSession => _cookie != null && _cookie!.isNotEmpty;
   String? get email => _email;
 
+  /// The raw session cookie (account theme and events use it).
+  String? get cookie => _cookie;
+
   Future<void> load() async {
     final s = await _store.read();
     _cookie = s.cookie;
